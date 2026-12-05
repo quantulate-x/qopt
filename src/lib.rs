@@ -576,6 +576,14 @@ mod tests {
             first.candidates[0].fingerprint,
             changed.candidates[0].fingerprint
         );
+
+        let mut changed_catalog = catalog.clone();
+        changed_catalog.rules[0].theorem_ref = "QuantulateX.QProof.changedTheorem";
+        let changed_proof = generate_candidates(&circuit, &changed_catalog).unwrap();
+        assert_ne!(
+            changed.candidates[0].fingerprint,
+            changed_proof.candidates[0].fingerprint
+        );
     }
 
     #[test]
