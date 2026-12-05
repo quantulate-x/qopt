@@ -1,50 +1,11 @@
 use quantulate_x_qci::{Circuit, Control, Gate, GateOperation, Operation, ParameterType};
+use quantulate_x_qproof_catalog::RULES_V1;
+pub use quantulate_x_qproof_catalog::{EquivalenceKind, RuleDescriptor, RuleId};
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 
 /// The immutable QProof revision whose catalog is embedded by this QOpt build.
 pub const QPROOF_CATALOG_REVISION: &str = "ce1af289b4bfa9ef4537e59691fa8df428a5715f";
-
-/// Stable identifiers shared with QProof.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum RuleId {
-    PauliXInvolution,
-    PauliYInvolution,
-    PauliZInvolution,
-    PhaseSAdjointInverse,
-    PhaseSSquareZ,
-    HadamardInvolution,
-}
-
-impl RuleId {
-    pub const fn stable_name(self) -> &'static str {
-        match self {
-            Self::PauliXInvolution => "pauli.x.involution",
-            Self::PauliYInvolution => "pauli.y.involution",
-            Self::PauliZInvolution => "pauli.z.involution",
-            Self::PhaseSAdjointInverse => "phase.s.adjoint-inverse",
-            Self::PhaseSSquareZ => "phase.s.square-z",
-            Self::HadamardInvolution => "hadamard.involution",
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum EquivalenceKind {
-    ExactOperator,
-    UpToGlobalPhase,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RuleDescriptor {
-    pub id: RuleId,
-    pub version: u32,
-    pub equivalence: EquivalenceKind,
-    pub theorem_ref: &'static str,
-    pub circuit_context_theorem_ref: &'static str,
-    pub controlled_circuit_context_theorem_ref: &'static str,
-    pub precondition: &'static str,
-}
 
 /// An immutable snapshot of the proof catalog used for candidate generation.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -55,69 +16,12 @@ pub struct ProofCatalog {
 }
 
 impl ProofCatalog {
-    /// Returns the six exact-identity rules exported by the pinned QProof v1 catalog.
+    /// Returns the canonical QProof v1 catalog from the pinned shared crate.
     pub fn qproof_v1() -> Self {
         Self {
             revision: QPROOF_CATALOG_REVISION,
+            rules: RULES_V1.to_vec(),
             trusted: true,
-            rules: vec![
-                RuleDescriptor {
-                    id: RuleId::PauliXInvolution,
-                    version: 1,
-                    equivalence: EquivalenceKind::ExactOperator,
-                    theorem_ref: "QuantulateX.QProof.pauliXRule_sound",
-                    circuit_context_theorem_ref: "QuantulateX.QProof.pauliXRule_qci_embedded_context",
-                    controlled_circuit_context_theorem_ref: "QuantulateX.QProof.pauliXRule_qci_controlled_embedded_context",
-                    precondition: "two adjacent X gates with identical controls on the same target",
-                },
-                RuleDescriptor {
-                    id: RuleId::PauliYInvolution,
-                    version: 1,
-                    equivalence: EquivalenceKind::ExactOperator,
-                    theorem_ref: "QuantulateX.QProof.pauliYRule_sound",
-                    circuit_context_theorem_ref: "QuantulateX.QProof.pauliYRule_qci_embedded_context",
-                    controlled_circuit_context_theorem_ref: "QuantulateX.QProof.pauliYRule_qci_controlled_embedded_context",
-                    precondition: "two adjacent Y gates with identical controls on the same target",
-                },
-                RuleDescriptor {
-                    id: RuleId::PauliZInvolution,
-                    version: 1,
-                    equivalence: EquivalenceKind::ExactOperator,
-                    theorem_ref: "QuantulateX.QProof.pauliZRule_sound",
-                    circuit_context_theorem_ref: "QuantulateX.QProof.pauliZRule_qci_embedded_context",
-                    controlled_circuit_context_theorem_ref: "QuantulateX.QProof.pauliZRule_qci_controlled_embedded_context",
-                    precondition: "two adjacent Z gates with identical controls on the same target",
-                },
-                RuleDescriptor {
-                    id: RuleId::PhaseSAdjointInverse,
-                    version: 1,
-                    equivalence: EquivalenceKind::ExactOperator,
-                    theorem_ref: "QuantulateX.QProof.phaseSAdjointInverseRule_sound",
-                    circuit_context_theorem_ref:
-                        "QuantulateX.QProof.phaseSAdjointInverseRule_qci_embedded_context_both_orders",
-                    controlled_circuit_context_theorem_ref: "QuantulateX.QProof.phaseSAdjointInverseRule_qci_controlled_embedded_context_both_orders",
-                    precondition: "adjacent S and Sdg gates in either order with identical controls on the same target",
-                },
-                RuleDescriptor {
-                    id: RuleId::PhaseSSquareZ,
-                    version: 1,
-                    equivalence: EquivalenceKind::ExactOperator,
-                    theorem_ref: "QuantulateX.QProof.phaseSSquareZRule_sound",
-                    circuit_context_theorem_ref: "QuantulateX.QProof.phaseSSquareZRule_qci_embedded_context",
-                    controlled_circuit_context_theorem_ref: "QuantulateX.QProof.phaseSSquareZRule_qci_controlled_embedded_context",
-                    precondition: "two adjacent S gates with identical controls on the same target",
-                },
-                RuleDescriptor {
-                    id: RuleId::HadamardInvolution,
-                    version: 1,
-                    equivalence: EquivalenceKind::ExactOperator,
-                    theorem_ref: "QuantulateX.QProof.hadamardInvolutionRule_sound",
-                    circuit_context_theorem_ref:
-                        "QuantulateX.QProof.hadamardInvolutionRule_qci_embedded_context",
-                    controlled_circuit_context_theorem_ref: "QuantulateX.QProof.hadamardInvolutionRule_qci_controlled_embedded_context",
-                    precondition: "two adjacent H gates with identical controls on the same target",
-                },
-            ],
         }
     }
 
