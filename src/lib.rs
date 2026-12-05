@@ -271,7 +271,7 @@ pub fn generate_candidates(
             candidate_fingerprint(circuit, catalog.revision, descriptor, [index, index + 1]);
 
         result.candidates.push(RewriteCandidate {
-            fingerprint_version: 2,
+            fingerprint_version: 3,
             fingerprint,
             rule_id,
             rule_version: descriptor.version,
@@ -544,7 +544,7 @@ mod tests {
             result.candidates[0].circuit_context_theorem_ref,
             Some("QuantulateX.QProof.pauliXRule_qci_embedded_context")
         );
-        assert_eq!(result.candidates[0].fingerprint_version, 2);
+        assert_eq!(result.candidates[0].fingerprint_version, 3);
 
         let untrusted =
             ProofCatalog::from_untrusted("copied-but-unverified", ProofCatalog::qproof_v1().rules);
@@ -557,6 +557,36 @@ mod tests {
             unverified.candidates[0].circuit_context_proof_status,
             ProofStatus::Unverified
         );
+    }
+
+
+    #[test]
+    fn generates_controlled_candidates_with_identical_positive_and_negative_controls() {
+        let mut circuit = Circuit::new(3);
+        let mut left = GateOperation::new(Gate::X, vec![2]);
+        left.controls = vec![
+            Control { qubit: 0, value: true },
+            Control { qubit: 1, value: false },
+        ];
+        let mut right = GateOperation::new(Gate::X, vec![2]);
+        right.controls = left.controls.clone();
+        circuit.operations = vec![Operation::Gate(left), Operation::Gate(right)];
+
+        let result = generate_candidates(&circuit, &ProofCatalog::qproof_v1()).unwrap();
+        assert_eq!(result.candidates.len(), 1);
+        let candidate = &result.candidates[0];
+        assert_eq!(candidate.rule_id, RuleId::PauliXInvolution);
+        assert_eq!(candidate.circuit_context_proof_status, ProofStatus::Verified);
+        assert_eq!(
+            candidate.circuit_context_theorem_ref,
+            Some("QuantulateX.QProof.pauliXRule_qci_controlled_embedded_context")
+        );
+        assert_eq!(candidate.replacement[0].gate, Gate::I);
+        assert_eq!(candidate.replacement[0].controls, vec![
+            Control { qubit: 0, value: true },
+            Control { qubit: 1, value: false },
+        ]);
+        assert_eq!(candidate.fingerprint_version, 3);
     }
 
     #[test]
@@ -594,7 +624,11 @@ mod tests {
         let result = generate_candidates(&controlled, &catalog).unwrap();
         assert_eq!(
             result.candidates[0].circuit_context_proof_status,
-            ProofStatus::Unavailable
+            ProofStatus::Verified
+        );
+        assert_eq!(
+            result.candidates[0].circuit_context_theorem_ref,
+            Some("QuantulateX.QProof.pauliXRule_qci_controlled_embedded_context")
         );
 
         for multi_qubit_gate in [Gate::Cz, Gate::Swap] {
@@ -696,14 +730,19 @@ mod tests {
         let result = generate_candidates(&circuit, &ProofCatalog::qproof_v1()).unwrap();
         assert!(result.candidates.is_empty());
 
-        let mut controlled = GateOperation::new(Gate::X, vec![1]);
-        controlled.controls.push(Control {
+        let mut controlled_left = GateOperation::new(Gate::X, vec![1]);
+        controlled_left.controls.push(Control {
             qubit: 0,
             value: true,
         });
+        let mut controlled_right = GateOperation::new(Gate::X, vec![1]);
+        controlled_right.controls.push(Control {
+            qubit: 0,
+            value: false,
+        });
         circuit.operations = vec![
-            Operation::Gate(controlled.clone()),
-            Operation::Gate(controlled),
+            Operation::Gate(controlled_left),
+            Operation::Gate(controlled_right),
         ];
         assert!(generate_candidates(&circuit, &ProofCatalog::qproof_v1())
             .unwrap()
@@ -816,6 +855,16 @@ mod tests {
         assert_ne!(
             changed.candidates[0].fingerprint,
             changed_context.candidates[0].fingerprint
+        );
+
+        let mut changed_controlled_context_catalog = catalog.clone();
+        changed_controlled_context_catalog.rules[0].controlled_circuit_context_theorem_ref =
+            "QuantulateX.QProof.changedControlledContextTheorem";
+        let changed_controlled_context =
+            generate_candidates(&circuit, &changed_controlled_context_catalog).unwrap();
+        assert_ne!(
+            changed.candidates[0].fingerprint,
+            changed_controlled_context.candidates[0].fingerprint
         );
     }
 
