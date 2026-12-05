@@ -1,6 +1,6 @@
 use quantulate_x_qci::{Circuit, Control, Gate, GateOperation, Operation, ParameterType};
-use quantulate_x_qproof_catalog::RULES_V1;
-pub use quantulate_x_qproof_catalog::{EquivalenceKind, GateSymbol, RuleDescriptor, RuleId};
+use quantulate_x_qproof_catalog::{match_pattern, GateSymbol, RULES_V1};
+pub use quantulate_x_qproof_catalog::{EquivalenceKind, RuleDescriptor, RuleId};
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 
@@ -130,11 +130,7 @@ pub fn generate_candidates(
     };
 
     for index in 0..circuit.operations.len().saturating_sub(1) {
-        let Some((rule_id, target, replacement_gate, controls)) = recognize_pair(
-            &circuit.operations[index],
-            &circuit.operations[index + 1],
-            catalog,
-        ) else {
+        let Some((rule_id, target, replacement_gate, controls)) = recognize_pair(&circuit.operations[index], &circuit.operations[index + 1]) else {
             continue;
         };
 
@@ -255,7 +251,6 @@ fn supports_qci_controlled_embedded_context(circuit: &Circuit) -> bool {
 fn recognize_pair(
     left: &Operation,
     right: &Operation,
-    catalog: &ProofCatalog,
 ) -> Option<(RuleId, u32, Gate, Vec<Control>)> {
     let (Operation::Gate(left), Operation::Gate(right)) = (left, right) else {
         return None;
@@ -272,13 +267,7 @@ fn recognize_pair(
 
     let left_symbol = gate_symbol(left.gate)?;
     let right_symbol = gate_symbol(right.gate)?;
-    let (descriptor, replacement) = catalog.rules.iter().find_map(|descriptor| {
-        descriptor
-            .patterns
-            .iter()
-            .find(|pattern| pattern.left == left_symbol && pattern.right == right_symbol)
-            .map(|pattern| (descriptor, pattern.replacement))
-    })?;
+    let (descriptor, replacement) = match_pattern(left_symbol, right_symbol)?;
     Some((
         descriptor.id,
         left.targets[0],
