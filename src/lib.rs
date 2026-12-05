@@ -1,6 +1,6 @@
 use quantulate_x_qci::{Circuit, Control, Gate, GateOperation, Operation, ParameterType};
-pub use quantulate_x_qproof_catalog::{EquivalenceKind, GateSymbol, RuleDescriptor, RuleId};
 use quantulate_x_qproof_catalog::RULES_V1;
+pub use quantulate_x_qproof_catalog::{EquivalenceKind, GateSymbol, RuleDescriptor, RuleId};
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 
