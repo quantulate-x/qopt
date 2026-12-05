@@ -625,6 +625,61 @@ mod tests {
         assert_eq!(candidate.fingerprint_version, 3);
     }
 
+
+    #[test]
+    fn controlled_phase_inverse_supports_both_orders_and_untrusted_catalogs() {
+        let catalog = ProofCatalog::qproof_v1();
+        for (first, second) in [(Gate::S, Gate::Sdg), (Gate::Sdg, Gate::S)] {
+            let mut left = GateOperation::new(first, vec![1]);
+            left.controls.push(Control {
+                qubit: 0,
+                value: false,
+            });
+            let mut right = GateOperation::new(second, vec![1]);
+            right.controls = left.controls.clone();
+            let mut circuit = Circuit::new(2);
+            circuit.operations = vec![Operation::Gate(left), Operation::Gate(right)];
+
+            let result = generate_candidates(&circuit, &catalog).unwrap();
+            assert_eq!(result.candidates.len(), 1);
+            let candidate = &result.candidates[0];
+            assert_eq!(candidate.rule_id, RuleId::PhaseSAdjointInverse);
+            assert_eq!(
+                candidate.circuit_context_theorem_ref,
+                Some(
+                    "QuantulateX.QProof.phaseSAdjointInverseRule_qci_controlled_embedded_context_both_orders"
+                )
+            );
+            assert_eq!(candidate.circuit_context_proof_status, ProofStatus::Verified);
+            assert_eq!(candidate.replacement[0].gate, Gate::I);
+            assert_eq!(candidate.replacement[0].controls, vec![Control {
+                qubit: 0,
+                value: false,
+            }]);
+        }
+
+        let mut left = GateOperation::new(Gate::X, vec![1]);
+        left.controls.push(Control {
+            qubit: 0,
+            value: true,
+        });
+        let mut right = GateOperation::new(Gate::X, vec![1]);
+        right.controls = left.controls.clone();
+        let mut circuit = Circuit::new(2);
+        circuit.operations = vec![Operation::Gate(left), Operation::Gate(right)];
+        let untrusted =
+            ProofCatalog::from_untrusted("copied-controlled-catalog", catalog.rules.clone());
+        let result = generate_candidates(&circuit, &untrusted).unwrap();
+        assert_eq!(
+            result.candidates[0].local_proof_status,
+            ProofStatus::Unverified
+        );
+        assert_eq!(
+            result.candidates[0].circuit_context_proof_status,
+            ProofStatus::Unverified
+        );
+    }
+
     #[test]
     fn circuit_context_proof_requires_the_entire_circuit_to_fit_the_proved_subset() {
         let catalog = ProofCatalog::qproof_v1();
