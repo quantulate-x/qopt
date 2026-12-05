@@ -234,12 +234,8 @@ pub fn generate_candidates(
             circuit.operations[index + 1].op_id().map(str::to_owned),
         ];
         let replacement = vec![GateOperation::new(replacement_gate, vec![target])];
-        let fingerprint = candidate_fingerprint(
-            circuit,
-            catalog.revision,
-            descriptor,
-            [index, index + 1],
-        );
+        let fingerprint =
+            candidate_fingerprint(circuit, catalog.revision, descriptor, [index, index + 1]);
 
         result.candidates.push(RewriteCandidate {
             fingerprint_version: 1,
