@@ -4,7 +4,7 @@ QOpt is the proof-aware circuit optimization component of Quantulate-X.
 
 **Status:** Initial proposal-only Rust implementation. It validates QCI input, scans adjacent single-qubit gate pairs, and emits deterministic candidates from the pinned QProof v1 rule catalog. It never mutates or replaces the input circuit.
 
-The current QProof revision is pinned in `src/lib.rs`. Until that exact revision passes its real Lean build and axiom-audit CI, candidates report local proof status as `Unverified`. Even after local verification, n-qubit QCI circuit-context proof remains unavailable; QOpt does not apply candidates.
+The QProof revision pinned in `src/lib.rs` passed a real Lean build and axiom-audit CI ([run 47460865442](https://github.com/quantulate-x/qproof/actions/runs/47460865442)). The audit checked 161 declarations under the QProof module prefix and found only the allowlisted `propext`, `Classical.choice`, and `Quot.sound` dependencies. Candidates therefore report local proof status as `Verified`. N-qubit QCI circuit-context proof remains unavailable; QOpt does not apply candidates.
 
 ## Scope
 
