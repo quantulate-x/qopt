@@ -6,7 +6,7 @@ description = "Proof-aware quantum circuit optimization proposals for Quosep"
 license = "Apache-2.0"
 
 [dependencies]
-quosep-qci = { git = "https://github.com/quosep/qci", rev = "b2e271783bd74fdbdab45001892e1e78ffbc14de" }
-quosep-qproof-catalog = { git = "https://github.com/quosep/qproof", rev = "7b513c301898746619b79efb2e2cab9d83ce680c" }
+quosep-qci = { git = "https://github.com/quosep/qci", rev = "58230c4e90c189a62f125ded9116c4f4eea54140" }
+quosep-qproof-catalog = { git = "https://github.com/quosep/qproof", rev = "1344a967c51116835ca0c22135c18401347a995d" }
 sha2 = "0.10"
 thiserror = "2"
