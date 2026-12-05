@@ -439,7 +439,6 @@ mod tests {
             gate(Gate::Sdg, 0, "sdg-2"),
             gate(Gate::S, 0, "s-2"),
             gate(Gate::S, 0, "s-3"),
-            gate(Gate::S, 0, "s-4"),
             gate(Gate::H, 0, "h-1"),
             gate(Gate::H, 0, "h-2"),
         ];
