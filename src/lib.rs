@@ -560,7 +560,7 @@ mod tests {
     }
 
     #[test]
-    fn circuit_context_proof_is_unavailable_outside_the_proved_qci_subset() {
+    fn circuit_context_proof_requires_the_entire_circuit_to_fit_the_proved_subset() {
         let catalog = ProofCatalog::qproof_v1();
 
         let mut two_qubits = Circuit::new(2);
@@ -596,6 +596,20 @@ mod tests {
             result.candidates[0].circuit_context_proof_status,
             ProofStatus::Unavailable
         );
+
+        for multi_qubit_gate in [Gate::Cz, Gate::Swap] {
+            let mut circuit = Circuit::new(2);
+            circuit.operations = vec![
+                gate(Gate::X, 0, "x-1"),
+                gate(Gate::X, 0, "x-2"),
+                Operation::Gate(GateOperation::new(multi_qubit_gate, vec![0, 1])),
+            ];
+            let result = generate_candidates(&circuit, &catalog).unwrap();
+            assert_eq!(
+                result.candidates[0].circuit_context_proof_status,
+                ProofStatus::Unavailable
+            );
+        }
 
         let mut parameterized = Circuit::new(1);
         let mut rotation = GateOperation::new(Gate::Rx, vec![0]);
