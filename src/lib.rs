@@ -47,8 +47,9 @@ pub struct RuleDescriptor {
 /// An immutable snapshot of the proof catalog used for candidate generation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProofCatalog {
-    pub revision: &'static str,
-    pub rules: Vec<RuleDescriptor>,
+    revision: &'static str,
+    rules: Vec<RuleDescriptor>,
+    trusted: bool,
 }
 
 impl ProofCatalog {
@@ -56,6 +57,7 @@ impl ProofCatalog {
     pub fn qproof_v1() -> Self {
         Self {
             revision: QPROOF_CATALOG_REVISION,
+            trusted: true,
             rules: vec![
                 RuleDescriptor {
                     id: RuleId::PauliXInvolution,
@@ -101,6 +103,27 @@ impl ProofCatalog {
                 },
             ],
         }
+    }
+
+    /// Creates a catalog that is not trusted as proof evidence.
+    ///
+    /// Matching rule names and theorem-reference strings are insufficient to
+    /// establish that a catalog was kernel-checked. Only the built-in pinned
+    /// QProof catalog is marked trusted by this crate.
+    pub fn from_untrusted(revision: &'static str, rules: Vec<RuleDescriptor>) -> Self {
+        Self {
+            revision,
+            rules,
+            trusted: false,
+        }
+    }
+
+    pub fn revision(&self) -> &'static str {
+        self.revision
+    }
+
+    pub fn rules(&self) -> &[RuleDescriptor] {
+        &self.rules
     }
 
     fn find(&self, id: RuleId) -> Option<&RuleDescriptor> {
@@ -247,7 +270,11 @@ pub fn generate_candidates(
             source_indices: [index, index + 1],
             source_operation_ids,
             replacement,
-            local_proof_status: ProofStatus::Verified,
+            local_proof_status: if catalog.trusted {
+                ProofStatus::Verified
+            } else {
+                ProofStatus::Unverified
+            },
             // A 2×2 operator-context theorem is not an n-qubit QCI circuit proof.
             circuit_context_proof_status: ProofStatus::Unavailable,
             structural_delta: StructuralDelta {
@@ -534,15 +561,13 @@ mod tests {
         let mut circuit = Circuit::new(1);
         circuit.operations = vec![gate(Gate::X, 0, "x-1"), gate(Gate::X, 0, "x-2")];
 
-        let empty = ProofCatalog {
-            revision: "test-revision",
-            rules: Vec::new(),
-        };
+        let empty = ProofCatalog::from_untrusted("test-revision", Vec::new());
         let result = generate_candidates(&circuit, &empty).unwrap();
         assert_eq!(result.rejected[0].reason, RejectionReason::MissingRule);
 
-        let mut catalog = ProofCatalog::qproof_v1();
-        catalog.rules[0].version = 2;
+        let mut rules = ProofCatalog::qproof_v1().rules;
+        rules[0].version = 2;
+        let catalog = ProofCatalog::from_untrusted("test-version-mismatch", rules);
         let result = generate_candidates(&circuit, &catalog).unwrap();
         assert_eq!(
             result.rejected[0].reason,
@@ -552,16 +577,18 @@ mod tests {
             }
         );
 
-        let mut catalog = ProofCatalog::qproof_v1();
-        catalog.rules[0].theorem_ref = "";
+        let mut rules = ProofCatalog::qproof_v1().rules;
+        rules[0].theorem_ref = "";
+        let catalog = ProofCatalog::from_untrusted("test-missing-theorem", rules);
         let result = generate_candidates(&circuit, &catalog).unwrap();
         assert_eq!(
             result.rejected[0].reason,
             RejectionReason::MissingTheoremReference
         );
 
-        let mut catalog = ProofCatalog::qproof_v1();
-        catalog.rules[0].equivalence = EquivalenceKind::UpToGlobalPhase;
+        let mut rules = ProofCatalog::qproof_v1().rules;
+        rules[0].equivalence = EquivalenceKind::UpToGlobalPhase;
+        let catalog = ProofCatalog::from_untrusted("test-phase-only", rules);
         let result = generate_candidates(&circuit, &catalog).unwrap();
         assert_eq!(
             result.rejected[0].reason,
