@@ -587,7 +587,7 @@ mod tests {
             Operation::Barrier { qubits: vec![0], op_id: None },
         ] {
             let mut circuit = Circuit::new(1);
-            if matches!(trailing, Operation::Measure { .. }) {
+            if matches!(&trailing, Operation::Measure { .. }) {
                 circuit.num_clbits = 1;
             }
             circuit.operations = vec![gate(Gate::X, 0, "x-1"), gate(Gate::X, 0, "x-2"), trailing];
