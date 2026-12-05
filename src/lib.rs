@@ -276,9 +276,9 @@ pub fn generate_candidates(
         let mut replacement_gate_operation = GateOperation::new(replacement_gate, vec![target]);
         replacement_gate_operation.controls = controls.clone();
         let replacement = vec![replacement_gate_operation];
-        let use_controlled_context = circuit.operations.iter().any(|operation| {
-            matches!(operation, Operation::Gate(gate) if !gate.controls.is_empty())
-        });
+        let use_controlled_context = circuit.operations.iter().any(
+            |operation| matches!(operation, Operation::Gate(gate) if !gate.controls.is_empty()),
+        );
         let context_theorem_ref = if use_controlled_context {
             descriptor.controlled_circuit_context_theorem_ref
         } else {
