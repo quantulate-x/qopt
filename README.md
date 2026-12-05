@@ -15,6 +15,7 @@ The QProof revision pinned in `src/lib.rs` passed a real Lean build and axiom-au
 - Source operation indices and optional IDs preserved.
 - Separate local proof and circuit-context proof status.
 - Structured rejections for missing/stale/incompatible proof metadata.
+- Only the built-in pinned QProof catalog is trusted; caller-supplied catalogs remain Unverified even when their names and theorem-reference strings match.
 
 No commutation, gate reordering, barriers/measurement/reset crossing, global-phase rewrite, e-graph, runtime prediction, or circuit mutation.
 
