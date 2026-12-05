@@ -68,7 +68,7 @@ impl ProofCatalog {
                     theorem_ref: "QuantulateX.QProof.pauliXRule_sound",
                     circuit_context_theorem_ref: "QuantulateX.QProof.pauliXRule_qci_embedded_context",
                     controlled_circuit_context_theorem_ref: "QuantulateX.QProof.pauliXRule_qci_controlled_embedded_context",
-                    precondition: "two adjacent uncontrolled X gates on the same qubit",
+                    precondition: "two adjacent X gates with identical controls on the same target",
                 },
                 RuleDescriptor {
                     id: RuleId::PauliYInvolution,
@@ -77,7 +77,7 @@ impl ProofCatalog {
                     theorem_ref: "QuantulateX.QProof.pauliYRule_sound",
                     circuit_context_theorem_ref: "QuantulateX.QProof.pauliYRule_qci_embedded_context",
                     controlled_circuit_context_theorem_ref: "QuantulateX.QProof.pauliYRule_qci_controlled_embedded_context",
-                    precondition: "two adjacent uncontrolled Y gates on the same qubit",
+                    precondition: "two adjacent Y gates with identical controls on the same target",
                 },
                 RuleDescriptor {
                     id: RuleId::PauliZInvolution,
@@ -86,7 +86,7 @@ impl ProofCatalog {
                     theorem_ref: "QuantulateX.QProof.pauliZRule_sound",
                     circuit_context_theorem_ref: "QuantulateX.QProof.pauliZRule_qci_embedded_context",
                     controlled_circuit_context_theorem_ref: "QuantulateX.QProof.pauliZRule_qci_controlled_embedded_context",
-                    precondition: "two adjacent uncontrolled Z gates on the same qubit",
+                    precondition: "two adjacent Z gates with identical controls on the same target",
                 },
                 RuleDescriptor {
                     id: RuleId::PhaseSAdjointInverse,
@@ -96,7 +96,7 @@ impl ProofCatalog {
                     circuit_context_theorem_ref:
                         "QuantulateX.QProof.phaseSAdjointInverseRule_qci_embedded_context_both_orders",
                     controlled_circuit_context_theorem_ref: "QuantulateX.QProof.phaseSAdjointInverseRule_qci_controlled_embedded_context_both_orders",
-                    precondition: "adjacent S and Sdg gates in either order on the same qubit",
+                    precondition: "adjacent S and Sdg gates in either order with identical controls on the same target",
                 },
                 RuleDescriptor {
                     id: RuleId::PhaseSSquareZ,
@@ -105,7 +105,7 @@ impl ProofCatalog {
                     theorem_ref: "QuantulateX.QProof.phaseSSquareZRule_sound",
                     circuit_context_theorem_ref: "QuantulateX.QProof.phaseSSquareZRule_qci_embedded_context",
                     controlled_circuit_context_theorem_ref: "QuantulateX.QProof.phaseSSquareZRule_qci_controlled_embedded_context",
-                    precondition: "two adjacent uncontrolled S gates on the same qubit",
+                    precondition: "two adjacent S gates with identical controls on the same target",
                 },
                 RuleDescriptor {
                     id: RuleId::HadamardInvolution,
@@ -115,7 +115,7 @@ impl ProofCatalog {
                     circuit_context_theorem_ref:
                         "QuantulateX.QProof.hadamardInvolutionRule_qci_embedded_context",
                     controlled_circuit_context_theorem_ref: "QuantulateX.QProof.hadamardInvolutionRule_qci_controlled_embedded_context",
-                    precondition: "two adjacent uncontrolled H gates on the same qubit",
+                    precondition: "two adjacent H gates with identical controls on the same target",
                 },
             ],
         }
