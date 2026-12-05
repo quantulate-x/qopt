@@ -559,14 +559,19 @@ mod tests {
         );
     }
 
-
     #[test]
     fn generates_controlled_candidates_with_identical_positive_and_negative_controls() {
         let mut circuit = Circuit::new(3);
         let mut left = GateOperation::new(Gate::X, vec![2]);
         left.controls = vec![
-            Control { qubit: 0, value: true },
-            Control { qubit: 1, value: false },
+            Control {
+                qubit: 0,
+                value: true,
+            },
+            Control {
+                qubit: 1,
+                value: false,
+            },
         ];
         let mut right = GateOperation::new(Gate::X, vec![2]);
         right.controls = left.controls.clone();
@@ -576,16 +581,28 @@ mod tests {
         assert_eq!(result.candidates.len(), 1);
         let candidate = &result.candidates[0];
         assert_eq!(candidate.rule_id, RuleId::PauliXInvolution);
-        assert_eq!(candidate.circuit_context_proof_status, ProofStatus::Verified);
+        assert_eq!(
+            candidate.circuit_context_proof_status,
+            ProofStatus::Verified
+        );
         assert_eq!(
             candidate.circuit_context_theorem_ref,
             Some("QuantulateX.QProof.pauliXRule_qci_controlled_embedded_context")
         );
         assert_eq!(candidate.replacement[0].gate, Gate::I);
-        assert_eq!(candidate.replacement[0].controls, vec![
-            Control { qubit: 0, value: true },
-            Control { qubit: 1, value: false },
-        ]);
+        assert_eq!(
+            candidate.replacement[0].controls,
+            vec![
+                Control {
+                    qubit: 0,
+                    value: true
+                },
+                Control {
+                    qubit: 1,
+                    value: false
+                },
+            ]
+        );
         assert_eq!(candidate.fingerprint_version, 3);
     }
 
