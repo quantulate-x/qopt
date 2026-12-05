@@ -2,16 +2,19 @@
 
 QOpt is the proof-aware circuit optimization component of Quantulate-X.
 
-**Status:** Initial proposal-only Rust implementation. It validates QCI input, scans adjacent single-qubit gate pairs, and emits deterministic candidates from the pinned QProof v1 rule catalog. It never mutates or replaces the input circuit.
+**Status:** Proposal-only Rust candidate generation with restricted QCI circuit-context proof integration. QOpt validates QCI input, scans adjacent single-qubit gate pairs, and emits deterministic candidates from the pinned QProof v1 rule catalog. It never mutates or replaces the input circuit.
 
-The QProof revision pinned in `src/lib.rs` passed a real Lean build and axiom-audit CI ([run 47460865442](https://github.com/quantulate-x/qproof/actions/runs/47460865442)). The audit checked 161 declarations under the QProof module prefix and found only the allowlisted `propext`, `Classical.choice`, and `Quot.sound` dependencies. Candidates therefore report local proof status as `Verified`. N-qubit QCI circuit-context proof remains unavailable; QOpt does not apply candidates.
+QOpt pins QProof source revision `a61456532779a15c22ccc9b281ab2d238d9ed663`. That revision passed a real Lean build (6,378 Lake jobs) and an explicit axiom audit of 228 declarations in [QProof CI run 47461773458](https://github.com/quantulate-x/qproof/actions/runs/47461773458), allowing only `propext`, `Classical.choice`, and `Quot.sound`.
+
+Candidates report local proof status as `Verified` for the built-in catalog. Circuit-context proof status is `Verified` only when the entire circuit has exactly one qubit, no classical bits or feature declarations, and consists solely of uncontrolled, parameter-free I/X/Y/Z/H/S/Sdg gates targeting qubit 0. Unsupported contexts are `Unavailable`; copied theorem strings in caller-supplied catalogs remain `Unverified`. QOpt remains proposal-only and does not apply candidates.
 
 ## Scope
 
 - QCI 1.0 validation before scanning.
 - Pauli involutions, S/Sdg inverse in both orders, S²=Z, and H²=I.
 - Strict adjacency, same target, no controls, no parameters.
-- Deterministic SHA-256 candidate fingerprints over the full ordered QCI circuit and catalog/rule identity.
+- Separate local and QCI circuit-context theorem references in each candidate.
+- Deterministic SHA-256 candidate fingerprints (format version 2) over the full ordered QCI circuit and catalog/rule/context-theorem identity.
 - Source operation indices and optional IDs preserved.
 - Separate local proof and circuit-context proof status.
 - Structured rejections for missing/stale/incompatible proof metadata.
