@@ -130,7 +130,9 @@ pub fn generate_candidates(
     };
 
     for index in 0..circuit.operations.len().saturating_sub(1) {
-        let Some((rule_id, target, replacement_gate, controls)) = recognize_pair(&circuit.operations[index], &circuit.operations[index + 1]) else {
+        let Some((rule_id, target, replacement_gate, controls)) =
+            recognize_pair(&circuit.operations[index], &circuit.operations[index + 1])
+        else {
             continue;
         };
 
