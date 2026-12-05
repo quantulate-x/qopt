@@ -552,6 +552,22 @@ mod tests {
                 actual: 2
             }
         );
+
+        let mut catalog = ProofCatalog::qproof_v1();
+        catalog.rules[0].theorem_ref = "";
+        let result = generate_candidates(&circuit, &catalog).unwrap();
+        assert_eq!(
+            result.rejected[0].reason,
+            RejectionReason::MissingTheoremReference
+        );
+
+        let mut catalog = ProofCatalog::qproof_v1();
+        catalog.rules[0].equivalence = EquivalenceKind::UpToGlobalPhase;
+        let result = generate_candidates(&circuit, &catalog).unwrap();
+        assert_eq!(
+            result.rejected[0].reason,
+            RejectionReason::NonExactEquivalence
+        );
     }
 
     #[test]
