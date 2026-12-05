@@ -578,13 +578,19 @@ mod tests {
             gate(Gate::T, 0, "t"),
         ];
         let result = generate_candidates(&t_gate, &catalog).unwrap();
-        assert_eq!(result.candidates[0].circuit_context_proof_status, ProofStatus::Unavailable);
+        assert_eq!(
+            result.candidates[0].circuit_context_proof_status,
+            ProofStatus::Unavailable
+        );
 
         let mut classical = Circuit::new(1);
         classical.num_clbits = 1;
         classical.operations = vec![gate(Gate::X, 0, "x-1"), gate(Gate::X, 0, "x-2")];
         let result = generate_candidates(&classical, &catalog).unwrap();
-        assert_eq!(result.candidates[0].circuit_context_proof_status, ProofStatus::Unavailable);
+        assert_eq!(
+            result.candidates[0].circuit_context_proof_status,
+            ProofStatus::Unavailable
+        );
 
         let mut feature = Circuit::new(1);
         feature
@@ -592,7 +598,10 @@ mod tests {
             .push("future.dynamic-control".to_owned());
         feature.operations = vec![gate(Gate::X, 0, "x-1"), gate(Gate::X, 0, "x-2")];
         let result = generate_candidates(&feature, &catalog).unwrap();
-        assert_eq!(result.candidates[0].circuit_context_proof_status, ProofStatus::Unavailable);
+        assert_eq!(
+            result.candidates[0].circuit_context_proof_status,
+            ProofStatus::Unavailable
+        );
 
         for trailing in [
             Operation::Measure {
