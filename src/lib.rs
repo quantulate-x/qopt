@@ -310,7 +310,7 @@ fn candidate_fingerprint(
     source_indices: [usize; 2],
 ) -> [u8; 32] {
     let mut hash = Sha256::new();
-    hash.update(b"QUANTULATE-X-QOPT-CANDIDATE-V3\0");
+    hash.update(b"QUOSEP-QOPT-CANDIDATE-V3\0");
     hash_string(&mut hash, &circuit.ir_version);
     hash.update(circuit.num_qubits.to_le_bytes());
     hash.update(circuit.num_clbits.to_le_bytes());
@@ -489,7 +489,7 @@ mod tests {
         );
         assert_eq!(
             result.candidates[0].circuit_context_theorem_ref,
-            Some("QuantulateX.QProof.pauliXRule_qci_embedded_context")
+            Some("Quosep.QProof.pauliXRule_qci_embedded_context")
         );
         assert_eq!(result.candidates[0].fingerprint_version, 3);
 
@@ -534,7 +534,7 @@ mod tests {
         );
         assert_eq!(
             candidate.circuit_context_theorem_ref,
-            Some("QuantulateX.QProof.pauliXRule_qci_controlled_embedded_context")
+            Some("Quosep.QProof.pauliXRule_qci_controlled_embedded_context")
         );
         assert_eq!(candidate.replacement[0].gate, Gate::I);
         assert_eq!(
@@ -574,7 +574,7 @@ mod tests {
             assert_eq!(
                 candidate.circuit_context_theorem_ref,
                 Some(
-                    "QuantulateX.QProof.phaseSAdjointInverseRule_qci_controlled_embedded_context_both_orders"
+                    "Quosep.QProof.phaseSAdjointInverseRule_qci_controlled_embedded_context_both_orders"
                 )
             );
             assert_eq!(
@@ -631,7 +631,7 @@ mod tests {
         );
         assert_eq!(
             result.candidates[0].circuit_context_theorem_ref,
-            Some("QuantulateX.QProof.pauliXRule_qci_embedded_context")
+            Some("Quosep.QProof.pauliXRule_qci_embedded_context")
         );
 
         let mut controlled = Circuit::new(2);
@@ -652,7 +652,7 @@ mod tests {
         );
         assert_eq!(
             result.candidates[0].circuit_context_theorem_ref,
-            Some("QuantulateX.QProof.pauliXRule_qci_controlled_embedded_context")
+            Some("Quosep.QProof.pauliXRule_qci_controlled_embedded_context")
         );
 
         for multi_qubit_gate in [Gate::Cz, Gate::Swap] {
@@ -865,7 +865,7 @@ mod tests {
         );
 
         let mut changed_catalog = catalog.clone();
-        changed_catalog.rules[0].theorem_ref = "QuantulateX.QProof.changedTheorem";
+        changed_catalog.rules[0].theorem_ref = "Quosep.QProof.changedTheorem";
         let changed_proof = generate_candidates(&circuit, &changed_catalog).unwrap();
         assert_ne!(
             changed.candidates[0].fingerprint,
@@ -874,7 +874,7 @@ mod tests {
 
         let mut changed_context_catalog = catalog.clone();
         changed_context_catalog.rules[0].circuit_context_theorem_ref =
-            "QuantulateX.QProof.changedContextTheorem";
+            "Quosep.QProof.changedContextTheorem";
         let changed_context = generate_candidates(&circuit, &changed_context_catalog).unwrap();
         assert_ne!(
             changed.candidates[0].fingerprint,
@@ -883,7 +883,7 @@ mod tests {
 
         let mut changed_controlled_context_catalog = catalog.clone();
         changed_controlled_context_catalog.rules[0].controlled_circuit_context_theorem_ref =
-            "QuantulateX.QProof.changedControlledContextTheorem";
+            "Quosep.QProof.changedControlledContextTheorem";
         let changed_controlled_context =
             generate_candidates(&circuit, &changed_controlled_context_catalog).unwrap();
         assert_ne!(
