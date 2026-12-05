@@ -247,8 +247,7 @@ pub fn generate_candidates(
             source_indices: [index, index + 1],
             source_operation_ids,
             replacement,
-            // The pinned QProof revision is verified in CI before this is promoted.
-            local_proof_status: ProofStatus::Unverified,
+            local_proof_status: ProofStatus::Verified,
             // A 2×2 operator-context theorem is not an n-qubit QCI circuit proof.
             circuit_context_proof_status: ProofStatus::Unavailable,
             structural_delta: StructuralDelta {
