@@ -6,7 +6,7 @@ QOpt is the proof-aware circuit optimization component of Quantulate-X.
 
 QOpt pins QProof source revision `a61456532779a15c22ccc9b281ab2d238d9ed663`. That revision passed a real Lean build (6,378 Lake jobs) and an explicit axiom audit of 228 declarations in [QProof CI run 47461773458](https://github.com/quantulate-x/qproof/actions/runs/47461773458), allowing only `propext`, `Classical.choice`, and `Quot.sound`.
 
-Candidates report local proof status as `Verified` for the built-in catalog. Circuit-context proof status is `Verified` only when the entire circuit has exactly one qubit, no classical bits or feature declarations, and consists solely of uncontrolled, parameter-free I/X/Y/Z/H/S/Sdg gates targeting qubit 0. Unsupported contexts are `Unavailable`; copied theorem strings in caller-supplied catalogs remain `Unverified`. QOpt remains proposal-only and does not apply candidates.
+Candidates report local proof status as `Verified` for the built-in catalog. Circuit-context proof status is `Verified` only when the entire circuit has exactly one qubit, no classical bits or feature declarations, and consists solely of uncontrolled, parameter-free I/X/Y/Z/H/S/Sdg gates targeting qubit 0. Unsupported contexts are `Unavailable`; copied theorem strings in caller-supplied catalogs remain `Unverified`. QOpt remains proposal-only and does not apply candidates. The integration, including controlled/parameterized and unsupported-operation negative-scope tests, passes [QOpt CI run 47474666753](https://github.com/quantulate-x/qopt/actions/runs/47474666753) (format, Clippy with warnings denied, and all 7 tests).
 
 ## Scope
 
