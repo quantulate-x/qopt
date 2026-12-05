@@ -498,10 +498,8 @@ mod tests {
             ProofStatus::Unavailable
         );
 
-        let untrusted = ProofCatalog::from_untrusted(
-            "copied-but-unverified",
-            ProofCatalog::qproof_v1().rules,
-        );
+        let untrusted =
+            ProofCatalog::from_untrusted("copied-but-unverified", ProofCatalog::qproof_v1().rules);
         let unverified = generate_candidates(&circuit, &untrusted).unwrap();
         assert_eq!(
             unverified.candidates[0].local_proof_status,
