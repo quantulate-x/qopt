@@ -3,8 +3,7 @@ use sha2::{Digest, Sha256};
 use thiserror::Error;
 
 /// The immutable QProof revision whose catalog is embedded by this QOpt build.
-pub const QPROOF_CATALOG_REVISION: &str =
-    "edb35285d775cdc5a87105a6750a9b2031809c4b";
+pub const QPROOF_CATALOG_REVISION: &str = "edb35285d775cdc5a87105a6750a9b2031809c4b";
 
 /// Stable identifiers shared with QProof.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -287,9 +286,7 @@ fn recognize_pair(left: &Operation, right: &Operation) -> Option<(RuleId, u32, G
         (Gate::X, Gate::X) => (RuleId::PauliXInvolution, Gate::I),
         (Gate::Y, Gate::Y) => (RuleId::PauliYInvolution, Gate::I),
         (Gate::Z, Gate::Z) => (RuleId::PauliZInvolution, Gate::I),
-        (Gate::S, Gate::Sdg) | (Gate::Sdg, Gate::S) => {
-            (RuleId::PhaseSAdjointInverse, Gate::I)
-        }
+        (Gate::S, Gate::Sdg) | (Gate::Sdg, Gate::S) => (RuleId::PhaseSAdjointInverse, Gate::I),
         (Gate::S, Gate::S) => (RuleId::PhaseSSquareZ, Gate::Z),
         (Gate::H, Gate::H) => (RuleId::HadamardInvolution, Gate::I),
         _ => return None,
@@ -448,7 +445,11 @@ mod tests {
         assert_eq!(circuit, original);
         assert_eq!(result.candidates.len(), 7);
         assert_eq!(
-            result.candidates.iter().map(|candidate| candidate.rule_id).collect::<Vec<_>>(),
+            result
+                .candidates
+                .iter()
+                .map(|candidate| candidate.rule_id)
+                .collect::<Vec<_>>(),
             vec![
                 RuleId::PauliXInvolution,
                 RuleId::PauliYInvolution,
@@ -459,7 +460,10 @@ mod tests {
                 RuleId::HadamardInvolution,
             ]
         );
-        assert_eq!(result.candidates[0].source_operation_ids[0].as_deref(), Some("x-1"));
+        assert_eq!(
+            result.candidates[0].source_operation_ids[0].as_deref(),
+            Some("x-1")
+        );
         assert_eq!(result.candidates[5].replacement[0].gate, Gate::Z);
         assert_eq!(
             result.candidates[0].circuit_context_proof_status,
@@ -479,7 +483,10 @@ mod tests {
         assert!(result.candidates.is_empty());
 
         let mut controlled = GateOperation::new(Gate::X, vec![1]);
-        controlled.controls.push(Control { qubit: 0, value: true });
+        controlled.controls.push(Control {
+            qubit: 0,
+            value: true,
+        });
         circuit.operations = vec![
             Operation::Gate(controlled.clone()),
             Operation::Gate(controlled),
@@ -491,10 +498,7 @@ mod tests {
 
         let mut rotation = GateOperation::new(Gate::Rx, vec![0]);
         rotation.params.push(Parameter::angle_radians(0.0));
-        circuit.operations = vec![
-            Operation::Gate(rotation.clone()),
-            Operation::Gate(rotation),
-        ];
+        circuit.operations = vec![Operation::Gate(rotation.clone()), Operation::Gate(rotation)];
         assert!(generate_candidates(&circuit, &ProofCatalog::qproof_v1())
             .unwrap()
             .candidates
@@ -555,11 +559,17 @@ mod tests {
         let catalog = ProofCatalog::qproof_v1();
         let first = generate_candidates(&circuit, &catalog).unwrap();
         let second = generate_candidates(&circuit, &catalog).unwrap();
-        assert_eq!(first.candidates[0].fingerprint, second.candidates[0].fingerprint);
+        assert_eq!(
+            first.candidates[0].fingerprint,
+            second.candidates[0].fingerprint
+        );
 
         circuit.operations[0] = gate(Gate::X, 0, "changed-id");
         let changed = generate_candidates(&circuit, &catalog).unwrap();
-        assert_ne!(first.candidates[0].fingerprint, changed.candidates[0].fingerprint);
+        assert_ne!(
+            first.candidates[0].fingerprint,
+            changed.candidates[0].fingerprint
+        );
     }
 
     #[test]
