@@ -625,7 +625,6 @@ mod tests {
         assert_eq!(candidate.fingerprint_version, 3);
     }
 
-
     #[test]
     fn controlled_phase_inverse_supports_both_orders_and_untrusted_catalogs() {
         let catalog = ProofCatalog::qproof_v1();
@@ -650,12 +649,18 @@ mod tests {
                     "QuantulateX.QProof.phaseSAdjointInverseRule_qci_controlled_embedded_context_both_orders"
                 )
             );
-            assert_eq!(candidate.circuit_context_proof_status, ProofStatus::Verified);
+            assert_eq!(
+                candidate.circuit_context_proof_status,
+                ProofStatus::Verified
+            );
             assert_eq!(candidate.replacement[0].gate, Gate::I);
-            assert_eq!(candidate.replacement[0].controls, vec![Control {
-                qubit: 0,
-                value: false,
-            }]);
+            assert_eq!(
+                candidate.replacement[0].controls,
+                vec![Control {
+                    qubit: 0,
+                    value: false,
+                }]
+            );
         }
 
         let mut left = GateOperation::new(Gate::X, vec![1]);
