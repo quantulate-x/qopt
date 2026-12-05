@@ -1,6 +1,6 @@
-use quantulate_x_qci::{Circuit, Control, Gate, GateOperation, Operation, ParameterType};
-use quantulate_x_qproof_catalog::{match_pattern, GateSymbol, RULES_V1};
-pub use quantulate_x_qproof_catalog::{EquivalenceKind, RuleDescriptor, RuleId};
+use quosep_qci::{Circuit, Control, Gate, GateOperation, Operation, ParameterType};
+use quosep_qproof_catalog::{match_pattern, GateSymbol, RULES_V1};
+pub use quosep_qproof_catalog::{EquivalenceKind, RuleDescriptor, RuleId};
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 
@@ -431,7 +431,7 @@ const fn gate_tag(gate: Gate) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use quantulate_x_qci::{Control, Parameter};
+    use quosep_qci::{Control, Parameter};
 
     fn gate(gate: Gate, qubit: u32, op_id: &str) -> Operation {
         let mut operation = GateOperation::new(gate, vec![qubit]);
