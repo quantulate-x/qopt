@@ -2,11 +2,11 @@
 
 QOpt is the proof-aware circuit optimization component of Quantulate-X.
 
-**Status:** Proposal-only Rust candidate generation with restricted QCI circuit-context proof integration. QOpt validates QCI input, scans adjacent single-qubit gate pairs, and emits deterministic candidates from the pinned QProof v1 rule catalog. It never mutates or replaces the input circuit.
+**Status:** Proposal-only Rust candidate generation with arbitrary-width single-qubit circuit-context proof integration. QOpt validates QCI input, scans adjacent single-qubit gate pairs on the same target, and emits deterministic candidates from the pinned QProof v1 rule catalog. It never mutates or replaces the input circuit.
 
-QOpt pins QProof source revision `a61456532779a15c22ccc9b281ab2d238d9ed663`. That revision passed a real Lean build (6,378 Lake jobs) and an explicit axiom audit of 228 declarations in [QProof CI run 47461773458](https://github.com/quantulate-x/qproof/actions/runs/47461773458), allowing only `propext`, `Classical.choice`, and `Quot.sound`.
+QOpt pins QProof source revision `4ba76c541d496013ee300d9bf8eec05db351dbc7`. That revision passed a real Lean build (6,378 Lake jobs) and an explicit axiom audit of 289 declarations in [QProof CI run 47476612215](https://github.com/quantulate-x/qproof/actions/runs/47476612215), allowing only `propext`, `Classical.choice`, and `Quot.sound`.
 
-Candidates report local proof status as `Verified` for the built-in catalog. Circuit-context proof status is `Verified` only when the entire circuit has exactly one qubit, no classical bits or feature declarations, and consists solely of uncontrolled, parameter-free I/X/Y/Z/H/S/Sdg gates targeting qubit 0. Unsupported contexts are `Unavailable`; copied theorem strings in caller-supplied catalogs remain `Unverified`. QOpt remains proposal-only and does not apply candidates. The integration, including controlled/parameterized and unsupported-operation negative-scope tests, passes [QOpt CI run 47474888514](https://github.com/quantulate-x/qopt/actions/runs/47474666753) (format, Clippy with warnings denied, and all 7 tests).
+Candidates report local proof status as `Verified` for the built-in catalog. Circuit-context proof status is `Verified` when the entire circuit has any positive number of qubits, no classical bits or feature declarations, and consists solely of uncontrolled, parameter-free I/X/Y/Z/H/S/Sdg gates, each targeting exactly one qubit (which may differ between operations). This supports arbitrary-width registers and interleaved single-qubit gates, but not multi-qubit gates, controls, parameters, measurement, reset, or barriers. Unsupported contexts are `Unavailable`; copied theorem strings in caller-supplied catalogs remain `Unverified`. QOpt remains proposal-only and does not apply candidates. The n-qubit integration tests are being run in the current QOpt CI.
 
 ## Scope
 
