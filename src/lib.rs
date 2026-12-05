@@ -1,6 +1,6 @@
 use quantulate_x_qci::{Circuit, Control, Gate, GateOperation, Operation, ParameterType};
-use quantulate_x_qproof_catalog::{GateSymbol, RULES_V1};
-pub use quantulate_x_qproof_catalog::{EquivalenceKind, RuleDescriptor, RuleId};
+pub use quantulate_x_qproof_catalog::{EquivalenceKind, GateSymbol, RuleDescriptor, RuleId};
+use quantulate_x_qproof_catalog::RULES_V1;
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 
@@ -130,13 +130,11 @@ pub fn generate_candidates(
     };
 
     for index in 0..circuit.operations.len().saturating_sub(1) {
-        let Some((rule_id, target, replacement_gate, controls)) =
-            recognize_pair(
-                &circuit.operations[index],
-                &circuit.operations[index + 1],
-                catalog,
-            )
-        else {
+        let Some((rule_id, target, replacement_gate, controls)) = recognize_pair(
+            &circuit.operations[index],
+            &circuit.operations[index + 1],
+            catalog,
+        ) else {
             continue;
         };
 
