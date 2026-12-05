@@ -1,4 +1,4 @@
-use quantulate_x_qci::{Circuit, Gate, GateOperation, Operation};
+use quantulate_x_qci::{Circuit, Gate, GateOperation, Operation, ParameterType};
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 
@@ -237,8 +237,7 @@ pub fn generate_candidates(
         let fingerprint = candidate_fingerprint(
             circuit,
             catalog.revision,
-            rule_id,
-            descriptor.version,
+            descriptor,
             [index, index + 1],
         );
 
@@ -297,8 +296,7 @@ fn recognize_pair(left: &Operation, right: &Operation) -> Option<(RuleId, u32, G
 fn candidate_fingerprint(
     circuit: &Circuit,
     catalog_revision: &str,
-    rule_id: RuleId,
-    rule_version: u32,
+    descriptor: &RuleDescriptor,
     source_indices: [usize; 2],
 ) -> [u8; 32] {
     let mut hash = Sha256::new();
@@ -313,8 +311,14 @@ fn candidate_fingerprint(
         hash_operation(&mut hash, operation);
     }
     hash_string(&mut hash, catalog_revision);
-    hash_string(&mut hash, rule_id.stable_name());
-    hash.update(rule_version.to_le_bytes());
+    hash_string(&mut hash, descriptor.id.stable_name());
+    hash.update(descriptor.version.to_le_bytes());
+    hash_string(&mut hash, descriptor.theorem_ref);
+    hash_string(&mut hash, descriptor.precondition);
+    hash.update([match descriptor.equivalence {
+        EquivalenceKind::ExactOperator => 0,
+        EquivalenceKind::UpToGlobalPhase => 1,
+    }]);
     hash.update((source_indices[0] as u64).to_le_bytes());
     hash.update((source_indices[1] as u64).to_le_bytes());
     hash.finalize().into()
@@ -355,7 +359,9 @@ fn hash_operation(hash: &mut Sha256, operation: &Operation) {
             }
             hash.update((gate.params.len() as u64).to_le_bytes());
             for parameter in &gate.params {
-                hash.update([0]); // QCI ParameterType::AngleF64Rad
+                match parameter.parameter_type {
+                    ParameterType::AngleF64Rad => hash.update([0]),
+                };
                 hash.update(parameter.value.to_bits().to_le_bytes());
             }
             hash.update((gate.controls.len() as u64).to_le_bytes());
