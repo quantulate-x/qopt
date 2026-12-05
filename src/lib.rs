@@ -571,6 +571,37 @@ mod tests {
             ProofStatus::Unavailable
         );
 
+        let mut controlled = Circuit::new(2);
+        let mut controlled_gate = GateOperation::new(Gate::X, vec![1]);
+        controlled_gate.controls.push(Control {
+            qubit: 0,
+            value: true,
+        });
+        controlled.operations = vec![
+            gate(Gate::X, 0, "x-1"),
+            gate(Gate::X, 0, "x-2"),
+            Operation::Gate(controlled_gate),
+        ];
+        let result = generate_candidates(&controlled, &catalog).unwrap();
+        assert_eq!(
+            result.candidates[0].circuit_context_proof_status,
+            ProofStatus::Unavailable
+        );
+
+        let mut parameterized = Circuit::new(1);
+        let mut rotation = GateOperation::new(Gate::Rx, vec![0]);
+        rotation.params.push(Parameter::angle_radians(0.0));
+        parameterized.operations = vec![
+            gate(Gate::X, 0, "x-1"),
+            gate(Gate::X, 0, "x-2"),
+            Operation::Gate(rotation),
+        ];
+        let result = generate_candidates(&parameterized, &catalog).unwrap();
+        assert_eq!(
+            result.candidates[0].circuit_context_proof_status,
+            ProofStatus::Unavailable
+        );
+
         let mut t_gate = Circuit::new(1);
         t_gate.operations = vec![
             gate(Gate::X, 0, "x-1"),
