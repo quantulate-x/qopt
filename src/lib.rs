@@ -542,7 +542,7 @@ mod tests {
         );
         assert_eq!(
             result.candidates[0].circuit_context_theorem_ref,
-            Some("QuantulateX.QProof.pauliXRule_qci_context")
+            Some("QuantulateX.QProof.pauliXRule_qci_embedded_context")
         );
         assert_eq!(result.candidates[0].fingerprint_version, 2);
 
