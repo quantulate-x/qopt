@@ -2,11 +2,21 @@
 
 QOpt is the proof-aware circuit optimization component of Quantulate-X.
 
-**Status:** Architecture contract defined; implementation has not started.
+**Status:** Initial proposal-only Rust implementation. It validates QCI input, scans adjacent single-qubit gate pairs, and emits deterministic candidates from the pinned QProof v1 rule catalog. It never mutates or replaces the input circuit.
 
-QOpt owns optimization candidate generation, proof gating, provenance, and cost reasoning. It does not execute circuits, choose simulator backends, or shrink failing circuits.
+The current QProof revision is pinned in `src/lib.rs`. Until that exact revision passes its real Lean build and axiom-audit CI, candidates report local proof status as `Unverified`. Even after local verification, n-qubit QCI circuit-context proof remains unavailable; QOpt does not apply candidates.
 
-The initial design is deliberately proposal-only. QProof v1 proves selected single-qubit matrix identities, but circuit-context lifting is a separate proof obligation. QOpt must not silently materialize a whole-circuit rewrite until that obligation is met.
+## Scope
+
+- QCI 1.0 validation before scanning.
+- Pauli involutions, S/Sdg inverse in both orders, S²=Z, and H²=I.
+- Strict adjacency, same target, no controls, no parameters.
+- Deterministic SHA-256 candidate fingerprints over the full ordered QCI circuit and catalog/rule identity.
+- Source operation indices and optional IDs preserved.
+- Separate local proof and circuit-context proof status.
+- Structured rejections for missing/stale/incompatible proof metadata.
+
+No commutation, gate reordering, barriers/measurement/reset crossing, global-phase rewrite, e-graph, runtime prediction, or circuit mutation.
 
 See the platform specification:
 https://github.com/quantulate-x/docs/blob/main/specifications/qopt.md
