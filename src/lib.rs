@@ -303,9 +303,6 @@ fn qci_gate(gate: GateSymbol) -> Option<Gate> {
     })
 }
 
-
-}
-
 fn candidate_fingerprint(
     circuit: &Circuit,
     catalog_revision: &str,
