@@ -1,5 +1,5 @@
 use quantulate_x_qci::{Circuit, Control, Gate, GateOperation, Operation, ParameterType};
-use quantulate_x_qproof_catalog::RULES_V1;
+use quantulate_x_qproof_catalog::{match_pattern, GateSymbol, RULES_V1};
 pub use quantulate_x_qproof_catalog::{EquivalenceKind, RuleDescriptor, RuleId};
 use sha2::{Digest, Sha256};
 use thiserror::Error;
@@ -267,16 +267,43 @@ fn recognize_pair(
         return None;
     }
 
-    let rule = match (left.gate, right.gate) {
-        (Gate::X, Gate::X) => (RuleId::PauliXInvolution, Gate::I),
-        (Gate::Y, Gate::Y) => (RuleId::PauliYInvolution, Gate::I),
-        (Gate::Z, Gate::Z) => (RuleId::PauliZInvolution, Gate::I),
-        (Gate::S, Gate::Sdg) | (Gate::Sdg, Gate::S) => (RuleId::PhaseSAdjointInverse, Gate::I),
-        (Gate::S, Gate::S) => (RuleId::PhaseSSquareZ, Gate::Z),
-        (Gate::H, Gate::H) => (RuleId::HadamardInvolution, Gate::I),
+    let left_symbol = gate_symbol(left.gate)?;
+    let right_symbol = gate_symbol(right.gate)?;
+    let (descriptor, replacement) = match_pattern(left_symbol, right_symbol)?;
+    Some((
+        descriptor.id,
+        left.targets[0],
+        qci_gate(replacement)?,
+        left.controls.clone(),
+    ))
+}
+
+fn gate_symbol(gate: Gate) -> Option<GateSymbol> {
+    Some(match gate {
+        Gate::I => GateSymbol::I,
+        Gate::X => GateSymbol::X,
+        Gate::Y => GateSymbol::Y,
+        Gate::Z => GateSymbol::Z,
+        Gate::H => GateSymbol::H,
+        Gate::S => GateSymbol::S,
+        Gate::Sdg => GateSymbol::Sdg,
         _ => return None,
-    };
-    Some((rule.0, left.targets[0], rule.1, left.controls.clone()))
+    })
+}
+
+fn qci_gate(gate: GateSymbol) -> Option<Gate> {
+    Some(match gate {
+        GateSymbol::I => Gate::I,
+        GateSymbol::X => Gate::X,
+        GateSymbol::Y => Gate::Y,
+        GateSymbol::Z => Gate::Z,
+        GateSymbol::H => Gate::H,
+        GateSymbol::S => Gate::S,
+        GateSymbol::Sdg => Gate::Sdg,
+    })
+}
+
+
 }
 
 fn candidate_fingerprint(
