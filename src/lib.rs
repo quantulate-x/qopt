@@ -1,9 +1,9 @@
-use quantulate_x_qci::{Circuit, Gate, GateOperation, Operation, ParameterType};
+use quantulate_x_qci::{Circuit, Control, Gate, GateOperation, Operation, ParameterType};
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 
 /// The immutable QProof revision whose catalog is embedded by this QOpt build.
-pub const QPROOF_CATALOG_REVISION: &str = "4ba76c541d496013ee300d9bf8eec05db351dbc7";
+pub const QPROOF_CATALOG_REVISION: &str = "ce1af289b4bfa9ef4537e59691fa8df428a5715f";
 
 /// Stable identifiers shared with QProof.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -42,6 +42,7 @@ pub struct RuleDescriptor {
     pub equivalence: EquivalenceKind,
     pub theorem_ref: &'static str,
     pub circuit_context_theorem_ref: &'static str,
+    pub controlled_circuit_context_theorem_ref: &'static str,
     pub precondition: &'static str,
 }
 
@@ -66,6 +67,7 @@ impl ProofCatalog {
                     equivalence: EquivalenceKind::ExactOperator,
                     theorem_ref: "QuantulateX.QProof.pauliXRule_sound",
                     circuit_context_theorem_ref: "QuantulateX.QProof.pauliXRule_qci_embedded_context",
+                    controlled_circuit_context_theorem_ref: "QuantulateX.QProof.pauliXRule_qci_controlled_embedded_context",
                     precondition: "two adjacent uncontrolled X gates on the same qubit",
                 },
                 RuleDescriptor {
@@ -74,6 +76,7 @@ impl ProofCatalog {
                     equivalence: EquivalenceKind::ExactOperator,
                     theorem_ref: "QuantulateX.QProof.pauliYRule_sound",
                     circuit_context_theorem_ref: "QuantulateX.QProof.pauliYRule_qci_embedded_context",
+                    controlled_circuit_context_theorem_ref: "QuantulateX.QProof.pauliYRule_qci_controlled_embedded_context",
                     precondition: "two adjacent uncontrolled Y gates on the same qubit",
                 },
                 RuleDescriptor {
@@ -82,6 +85,7 @@ impl ProofCatalog {
                     equivalence: EquivalenceKind::ExactOperator,
                     theorem_ref: "QuantulateX.QProof.pauliZRule_sound",
                     circuit_context_theorem_ref: "QuantulateX.QProof.pauliZRule_qci_embedded_context",
+                    controlled_circuit_context_theorem_ref: "QuantulateX.QProof.pauliZRule_qci_controlled_embedded_context",
                     precondition: "two adjacent uncontrolled Z gates on the same qubit",
                 },
                 RuleDescriptor {
@@ -91,6 +95,7 @@ impl ProofCatalog {
                     theorem_ref: "QuantulateX.QProof.phaseSAdjointInverseRule_sound",
                     circuit_context_theorem_ref:
                         "QuantulateX.QProof.phaseSAdjointInverseRule_qci_embedded_context_both_orders",
+                    controlled_circuit_context_theorem_ref: "QuantulateX.QProof.phaseSAdjointInverseRule_qci_controlled_embedded_context_both_orders",
                     precondition: "adjacent S and Sdg gates in either order on the same qubit",
                 },
                 RuleDescriptor {
@@ -99,6 +104,7 @@ impl ProofCatalog {
                     equivalence: EquivalenceKind::ExactOperator,
                     theorem_ref: "QuantulateX.QProof.phaseSSquareZRule_sound",
                     circuit_context_theorem_ref: "QuantulateX.QProof.phaseSSquareZRule_qci_embedded_context",
+                    controlled_circuit_context_theorem_ref: "QuantulateX.QProof.phaseSSquareZRule_qci_controlled_embedded_context",
                     precondition: "two adjacent uncontrolled S gates on the same qubit",
                 },
                 RuleDescriptor {
@@ -108,6 +114,7 @@ impl ProofCatalog {
                     theorem_ref: "QuantulateX.QProof.hadamardInvolutionRule_sound",
                     circuit_context_theorem_ref:
                         "QuantulateX.QProof.hadamardInvolutionRule_qci_embedded_context",
+                    controlled_circuit_context_theorem_ref: "QuantulateX.QProof.hadamardInvolutionRule_qci_controlled_embedded_context",
                     precondition: "two adjacent uncontrolled H gates on the same qubit",
                 },
             ],
@@ -219,7 +226,7 @@ pub fn generate_candidates(
     };
 
     for index in 0..circuit.operations.len().saturating_sub(1) {
-        let Some((rule_id, target, replacement_gate)) =
+        let Some((rule_id, target, replacement_gate, controls)) =
             recognize_pair(&circuit.operations[index], &circuit.operations[index + 1])
         else {
             continue;
@@ -266,7 +273,17 @@ pub fn generate_candidates(
             circuit.operations[index].op_id().map(str::to_owned),
             circuit.operations[index + 1].op_id().map(str::to_owned),
         ];
-        let replacement = vec![GateOperation::new(replacement_gate, vec![target])];
+        let mut replacement_gate_operation = GateOperation::new(replacement_gate, vec![target]);
+        replacement_gate_operation.controls = controls.clone();
+        let replacement = vec![replacement_gate_operation];
+        let use_controlled_context = circuit.operations.iter().any(|operation| {
+            matches!(operation, Operation::Gate(gate) if !gate.controls.is_empty())
+        });
+        let context_theorem_ref = if use_controlled_context {
+            descriptor.controlled_circuit_context_theorem_ref
+        } else {
+            descriptor.circuit_context_theorem_ref
+        };
         let fingerprint =
             candidate_fingerprint(circuit, catalog.revision, descriptor, [index, index + 1]);
 
@@ -276,10 +293,10 @@ pub fn generate_candidates(
             rule_id,
             rule_version: descriptor.version,
             theorem_ref: descriptor.theorem_ref,
-            circuit_context_theorem_ref: if descriptor.circuit_context_theorem_ref.is_empty() {
+            circuit_context_theorem_ref: if context_theorem_ref.is_empty() {
                 None
             } else {
-                Some(descriptor.circuit_context_theorem_ref)
+                Some(context_theorem_ref)
             },
             proof_catalog_revision: catalog.revision,
             source_indices: [index, index + 1],
@@ -290,8 +307,8 @@ pub fn generate_candidates(
             } else {
                 ProofStatus::Unverified
             },
-            circuit_context_proof_status: if !supports_qci_embedded_context(circuit)
-                || descriptor.circuit_context_theorem_ref.is_empty()
+            circuit_context_proof_status: if !supports_qci_controlled_embedded_context(circuit)
+                || context_theorem_ref.is_empty()
             {
                 ProofStatus::Unavailable
             } else if catalog.trusted {
@@ -311,7 +328,7 @@ pub fn generate_candidates(
 }
 
 /// Checks the exact QCI subset covered by QProof's circuit-context theorems.
-fn supports_qci_embedded_context(circuit: &Circuit) -> bool {
+fn supports_qci_controlled_embedded_context(circuit: &Circuit) -> bool {
     circuit.num_qubits > 0
         && circuit.num_clbits == 0
         && circuit.required_features.is_empty()
@@ -321,7 +338,6 @@ fn supports_qci_embedded_context(circuit: &Circuit) -> bool {
                 return false;
             };
             gate.targets.len() == 1
-                && gate.controls.is_empty()
                 && gate.params.is_empty()
                 && matches!(
                     gate.gate,
@@ -330,15 +346,17 @@ fn supports_qci_embedded_context(circuit: &Circuit) -> bool {
         })
 }
 
-fn recognize_pair(left: &Operation, right: &Operation) -> Option<(RuleId, u32, Gate)> {
+fn recognize_pair(
+    left: &Operation,
+    right: &Operation,
+) -> Option<(RuleId, u32, Gate, Vec<Control>)> {
     let (Operation::Gate(left), Operation::Gate(right)) = (left, right) else {
         return None;
     };
     if left.targets.len() != 1
         || right.targets.len() != 1
         || left.targets[0] != right.targets[0]
-        || !left.controls.is_empty()
-        || !right.controls.is_empty()
+        || left.controls != right.controls
         || !left.params.is_empty()
         || !right.params.is_empty()
     {
@@ -354,7 +372,7 @@ fn recognize_pair(left: &Operation, right: &Operation) -> Option<(RuleId, u32, G
         (Gate::H, Gate::H) => (RuleId::HadamardInvolution, Gate::I),
         _ => return None,
     };
-    Some((rule.0, left.targets[0], rule.1))
+    Some((rule.0, left.targets[0], rule.1, left.controls.clone()))
 }
 
 fn candidate_fingerprint(
@@ -364,7 +382,7 @@ fn candidate_fingerprint(
     source_indices: [usize; 2],
 ) -> [u8; 32] {
     let mut hash = Sha256::new();
-    hash.update(b"QUANTULATE-X-QOPT-CANDIDATE-V2\0");
+    hash.update(b"QUANTULATE-X-QOPT-CANDIDATE-V3\0");
     hash_string(&mut hash, &circuit.ir_version);
     hash.update(circuit.num_qubits.to_le_bytes());
     hash.update(circuit.num_clbits.to_le_bytes());
@@ -379,6 +397,7 @@ fn candidate_fingerprint(
     hash.update(descriptor.version.to_le_bytes());
     hash_string(&mut hash, descriptor.theorem_ref);
     hash_string(&mut hash, descriptor.circuit_context_theorem_ref);
+    hash_string(&mut hash, descriptor.controlled_circuit_context_theorem_ref);
     hash_string(&mut hash, descriptor.precondition);
     hash.update([match descriptor.equivalence {
         EquivalenceKind::ExactOperator => 0,
