@@ -4,7 +4,7 @@ QOpt is the proof-aware circuit optimization component of Quantulate-X.
 
 **Status:** Proposal-only Rust candidate generation with arbitrary-width single-qubit and controlled-single-qubit circuit-context proof integration. QOpt validates QCI input, scans adjacent supported gate pairs on the same target, and emits deterministic candidates from the pinned QProof v1 rule catalog. It never mutates or replaces the input circuit.
 
-QOpt pins QProof source revision `ce1af289b4bfa9ef4537e59691fa8df428a5715f`. That revision passed a real Lean build of 6,378 Lake jobs and the explicit axiom-audit policy in [QProof CI run 47478814844](https://github.com/quantulate-x/qproof/actions/runs/47478814844). The six controlled-context rule theorems were added to the audit; only `propext`, `Classical.choice`, and `Quot.sound` are allowed.
+QOpt consumes the shared `quantulate-x-qproof-catalog` Rust crate from QProof source revision `41052b302702683631adcfedce1253d2185d2e20`. The crate is the canonical source for stable rule IDs, versions, ordered gate patterns, replacements, theorem references, and preconditions; QOpt does not maintain a duplicate rule table. That revision passed a real Lean build of 6,378 Lake jobs and the explicit axiom-audit policy in [QProof CI run 47478814844](https://github.com/quantulate-x/qproof/actions/runs/47478814844). The six controlled-context rule theorems were added to the audit; only `propext`, `Classical.choice`, and `Quot.sound` are allowed.
 
 Candidates report local proof status as `Verified` for the built-in catalog. Circuit-context proof status is `Verified` when the entire circuit has a positive number of qubits, no classical bits or feature declarations, and consists solely of parameter-free I/X/Y/Z/H/S/Sdg gates, each with exactly one target qubit. Gates may be controlled or uncontrolled. If any operation in the circuit has controls, QOpt uses the corresponding controlled-context theorem reference; otherwise it uses the uncontrolled embedded-context theorem.
 
@@ -17,7 +17,7 @@ The controlled integration passes formatting, Clippy with warnings denied, and a
 - QCI 1.0 validation before scanning.
 - Pauli involutions, S/Sdg inverse in both orders, S²=Z, and H²=I.
 - Strict adjacency, same target, parameter-free gates, and identical control predicates for controlled pairs.
-- Separate local, uncontrolled-context, and controlled-context theorem references in the built-in rule catalog.
+- Shared QProof catalog supplies stable IDs, ordered patterns, replacements, and local/uncontrolled/controlled theorem references.
 - Deterministic SHA-256 candidate fingerprints (format version 3) over the full ordered QCI circuit and catalog/rule/theorem identity.
 - Source operation indices and optional IDs preserved.
 - Separate local proof and circuit-context proof status.
