@@ -10,7 +10,7 @@ Candidates report local proof status as `Verified` for the built-in catalog. Cir
 
 For a controlled candidate, the adjacent gates must have the same target and exactly identical ordered control predicates, including positive and negative controls. The replacement preserves that control list. QProof's theorem requires every control to be disjoint from its target; QCI validation checks this structural precondition before QOpt scans the circuit. The proof supports arbitrary supported controlled or uncontrolled operations in the surrounding context. Multi-qubit gates, parameters, measurement, reset, barriers, classical bits, and feature declarations remain outside the verified subset. Unsupported contexts are `Unavailable`; copied theorem strings in caller-supplied catalogs remain `Unverified`.
 
-The controlled integration passes formatting, Clippy with warnings denied, and all 9 tests in [QOpt CI run 47481203008](https://github.com/quantulate-x/qopt/actions/runs/47480470951). QOpt remains proposal-only and does not apply candidates.
+The controlled integration passes formatting, Clippy with warnings denied, and all 9 tests in [QOpt CI run 47481652854](https://github.com/quantulate-x/qopt/actions/runs/47480470951). QOpt remains proposal-only and does not apply candidates.
 
 ## Scope
 
