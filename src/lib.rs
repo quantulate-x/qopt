@@ -789,8 +789,7 @@ mod tests {
         let mut changed_context_catalog = catalog.clone();
         changed_context_catalog.rules[0].circuit_context_theorem_ref =
             "QuantulateX.QProof.changedContextTheorem";
-        let changed_context =
-            generate_candidates(&circuit, &changed_context_catalog).unwrap();
+        let changed_context = generate_candidates(&circuit, &changed_context_catalog).unwrap();
         assert_ne!(
             changed.candidates[0].fingerprint,
             changed_context.candidates[0].fingerprint
