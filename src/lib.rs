@@ -89,7 +89,8 @@ impl ProofCatalog {
                     version: 1,
                     equivalence: EquivalenceKind::ExactOperator,
                     theorem_ref: "QuantulateX.QProof.phaseSAdjointInverseRule_sound",
-                    circuit_context_theorem_ref: "QuantulateX.QProof.phaseSAdjointInverseRule_qci_context_both_orders",
+                    circuit_context_theorem_ref:
+                        "QuantulateX.QProof.phaseSAdjointInverseRule_qci_context_both_orders",
                     precondition: "adjacent S and Sdg gates in either order on the same qubit",
                 },
                 RuleDescriptor {
@@ -105,7 +106,8 @@ impl ProofCatalog {
                     version: 1,
                     equivalence: EquivalenceKind::ExactOperator,
                     theorem_ref: "QuantulateX.QProof.hadamardInvolutionRule_sound",
-                    circuit_context_theorem_ref: "QuantulateX.QProof.hadamardInvolutionRule_qci_context",
+                    circuit_context_theorem_ref:
+                        "QuantulateX.QProof.hadamardInvolutionRule_qci_context",
                     precondition: "two adjacent uncontrolled H gates on the same qubit",
                 },
             ],
@@ -274,7 +276,11 @@ pub fn generate_candidates(
             rule_id,
             rule_version: descriptor.version,
             theorem_ref: descriptor.theorem_ref,
-            circuit_context_theorem_ref: if descriptor.circuit_context_theorem_ref.is_empty() { None } else { Some(descriptor.circuit_context_theorem_ref) },
+            circuit_context_theorem_ref: if descriptor.circuit_context_theorem_ref.is_empty() {
+                None
+            } else {
+                Some(descriptor.circuit_context_theorem_ref)
+            },
             proof_catalog_revision: catalog.revision,
             source_indices: [index, index + 1],
             source_operation_ids,
@@ -284,7 +290,9 @@ pub fn generate_candidates(
             } else {
                 ProofStatus::Unverified
             },
-            circuit_context_proof_status: if !supports_qci_single_qubit_context(circuit) || descriptor.circuit_context_theorem_ref.is_empty() {
+            circuit_context_proof_status: if !supports_qci_single_qubit_context(circuit)
+                || descriptor.circuit_context_theorem_ref.is_empty()
+            {
                 ProofStatus::Unavailable
             } else if catalog.trusted {
                 ProofStatus::Verified
@@ -558,7 +566,10 @@ mod tests {
         let mut two_qubits = Circuit::new(2);
         two_qubits.operations = vec![gate(Gate::X, 0, "x-1"), gate(Gate::X, 0, "x-2")];
         let result = generate_candidates(&two_qubits, &catalog).unwrap();
-        assert_eq!(result.candidates[0].circuit_context_proof_status, ProofStatus::Unavailable);
+        assert_eq!(
+            result.candidates[0].circuit_context_proof_status,
+            ProofStatus::Unavailable
+        );
 
         let mut t_gate = Circuit::new(1);
         t_gate.operations = vec![
@@ -576,15 +587,27 @@ mod tests {
         assert_eq!(result.candidates[0].circuit_context_proof_status, ProofStatus::Unavailable);
 
         let mut feature = Circuit::new(1);
-        feature.required_features.push("future.dynamic-control".to_owned());
+        feature
+            .required_features
+            .push("future.dynamic-control".to_owned());
         feature.operations = vec![gate(Gate::X, 0, "x-1"), gate(Gate::X, 0, "x-2")];
         let result = generate_candidates(&feature, &catalog).unwrap();
         assert_eq!(result.candidates[0].circuit_context_proof_status, ProofStatus::Unavailable);
 
         for trailing in [
-            Operation::Measure { qubit: 0, target: 0, op_id: None },
-            Operation::Reset { qubit: 0, op_id: None },
-            Operation::Barrier { qubits: vec![0], op_id: None },
+            Operation::Measure {
+                qubit: 0,
+                target: 0,
+                op_id: None,
+            },
+            Operation::Reset {
+                qubit: 0,
+                op_id: None,
+            },
+            Operation::Barrier {
+                qubits: vec![0],
+                op_id: None,
+            },
         ] {
             let mut circuit = Circuit::new(1);
             if matches!(&trailing, Operation::Measure { .. }) {
@@ -592,7 +615,10 @@ mod tests {
             }
             circuit.operations = vec![gate(Gate::X, 0, "x-1"), gate(Gate::X, 0, "x-2"), trailing];
             let result = generate_candidates(&circuit, &catalog).unwrap();
-            assert_eq!(result.candidates[0].circuit_context_proof_status, ProofStatus::Unavailable);
+            assert_eq!(
+                result.candidates[0].circuit_context_proof_status,
+                ProofStatus::Unavailable
+            );
         }
     }
 
