@@ -112,6 +112,7 @@ impl ProofCatalog {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProofStatus {
     Verified,
+    Unverified,
     Unavailable,
 }
 
@@ -252,7 +253,8 @@ pub fn generate_candidates(
             source_indices: [index, index + 1],
             source_operation_ids,
             replacement,
-            local_proof_status: ProofStatus::Verified,
+            // The pinned QProof revision is verified in CI before this is promoted.
+            local_proof_status: ProofStatus::Unverified,
             // A 2×2 operator-context theorem is not an n-qubit QCI circuit proof.
             circuit_context_proof_status: ProofStatus::Unavailable,
             structural_delta: StructuralDelta {
@@ -339,7 +341,9 @@ fn hash_optional_string(hash: &mut Sha256, value: Option<&str>) {
             hash.update([1]);
             hash_string(hash, value);
         }
-        None => hash.update([0]),
+        None => {
+            hash.update([0]);
+        }
     }
 }
 
