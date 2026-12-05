@@ -3,7 +3,7 @@ use sha2::{Digest, Sha256};
 use thiserror::Error;
 
 /// The immutable QProof revision whose catalog is embedded by this QOpt build.
-pub const QPROOF_CATALOG_REVISION: &str = "103ae1d27802fdffb01489387b21f8a666bd0ac2";
+pub const QPROOF_CATALOG_REVISION: &str = "a61456532779a15c22ccc9b281ab2d238d9ed663";
 
 /// Stable identifiers shared with QProof.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -41,6 +41,7 @@ pub struct RuleDescriptor {
     pub version: u32,
     pub equivalence: EquivalenceKind,
     pub theorem_ref: &'static str,
+    pub circuit_context_theorem_ref: &'static str,
     pub precondition: &'static str,
 }
 
@@ -64,6 +65,7 @@ impl ProofCatalog {
                     version: 1,
                     equivalence: EquivalenceKind::ExactOperator,
                     theorem_ref: "QuantulateX.QProof.pauliXRule_sound",
+                    circuit_context_theorem_ref: "QuantulateX.QProof.pauliXRule_qci_context",
                     precondition: "two adjacent uncontrolled X gates on the same qubit",
                 },
                 RuleDescriptor {
@@ -71,6 +73,7 @@ impl ProofCatalog {
                     version: 1,
                     equivalence: EquivalenceKind::ExactOperator,
                     theorem_ref: "QuantulateX.QProof.pauliYRule_sound",
+                    circuit_context_theorem_ref: "QuantulateX.QProof.pauliYRule_qci_context",
                     precondition: "two adjacent uncontrolled Y gates on the same qubit",
                 },
                 RuleDescriptor {
@@ -78,6 +81,7 @@ impl ProofCatalog {
                     version: 1,
                     equivalence: EquivalenceKind::ExactOperator,
                     theorem_ref: "QuantulateX.QProof.pauliZRule_sound",
+                    circuit_context_theorem_ref: "QuantulateX.QProof.pauliZRule_qci_context",
                     precondition: "two adjacent uncontrolled Z gates on the same qubit",
                 },
                 RuleDescriptor {
@@ -85,6 +89,7 @@ impl ProofCatalog {
                     version: 1,
                     equivalence: EquivalenceKind::ExactOperator,
                     theorem_ref: "QuantulateX.QProof.phaseSAdjointInverseRule_sound",
+                    circuit_context_theorem_ref: "QuantulateX.QProof.phaseSAdjointInverseRule_qci_context_both_orders",
                     precondition: "adjacent S and Sdg gates in either order on the same qubit",
                 },
                 RuleDescriptor {
@@ -92,6 +97,7 @@ impl ProofCatalog {
                     version: 1,
                     equivalence: EquivalenceKind::ExactOperator,
                     theorem_ref: "QuantulateX.QProof.phaseSSquareZRule_sound",
+                    circuit_context_theorem_ref: "QuantulateX.QProof.phaseSSquareZRule_qci_context",
                     precondition: "two adjacent uncontrolled S gates on the same qubit",
                 },
                 RuleDescriptor {
@@ -99,6 +105,7 @@ impl ProofCatalog {
                     version: 1,
                     equivalence: EquivalenceKind::ExactOperator,
                     theorem_ref: "QuantulateX.QProof.hadamardInvolutionRule_sound",
+                    circuit_context_theorem_ref: "QuantulateX.QProof.hadamardInvolutionRule_qci_context",
                     precondition: "two adjacent uncontrolled H gates on the same qubit",
                 },
             ],
@@ -153,6 +160,7 @@ pub struct RewriteCandidate {
     pub rule_id: RuleId,
     pub rule_version: u32,
     pub theorem_ref: &'static str,
+    pub circuit_context_theorem_ref: Option<&'static str>,
     pub proof_catalog_revision: &'static str,
     pub source_indices: [usize; 2],
     pub source_operation_ids: [Option<String>; 2],
@@ -261,11 +269,12 @@ pub fn generate_candidates(
             candidate_fingerprint(circuit, catalog.revision, descriptor, [index, index + 1]);
 
         result.candidates.push(RewriteCandidate {
-            fingerprint_version: 1,
+            fingerprint_version: 2,
             fingerprint,
             rule_id,
             rule_version: descriptor.version,
             theorem_ref: descriptor.theorem_ref,
+            circuit_context_theorem_ref: if descriptor.circuit_context_theorem_ref.is_empty() { None } else { Some(descriptor.circuit_context_theorem_ref) },
             proof_catalog_revision: catalog.revision,
             source_indices: [index, index + 1],
             source_operation_ids,
@@ -275,8 +284,13 @@ pub fn generate_candidates(
             } else {
                 ProofStatus::Unverified
             },
-            // A 2×2 operator-context theorem is not an n-qubit QCI circuit proof.
-            circuit_context_proof_status: ProofStatus::Unavailable,
+            circuit_context_proof_status: if !supports_qci_single_qubit_context(circuit) || descriptor.circuit_context_theorem_ref.is_empty() {
+                ProofStatus::Unavailable
+            } else if catalog.trusted {
+                ProofStatus::Verified
+            } else {
+                ProofStatus::Unverified
+            },
             structural_delta: StructuralDelta {
                 operations_before: 2,
                 operations_after: 1,
@@ -286,6 +300,26 @@ pub fn generate_candidates(
     }
 
     Ok(result)
+}
+
+/// Checks the exact QCI subset covered by QProof's circuit-context theorems.
+fn supports_qci_single_qubit_context(circuit: &Circuit) -> bool {
+    circuit.num_qubits == 1
+        && circuit.num_clbits == 0
+        && circuit.required_features.is_empty()
+        && circuit.optional_features.is_empty()
+        && circuit.operations.iter().all(|operation| {
+            let Operation::Gate(gate) = operation else {
+                return false;
+            };
+            gate.targets.as_slice() == [0]
+                && gate.controls.is_empty()
+                && gate.params.is_empty()
+                && matches!(
+                    gate.gate,
+                    Gate::I | Gate::X | Gate::Y | Gate::Z | Gate::H | Gate::S | Gate::Sdg
+                )
+        })
 }
 
 fn recognize_pair(left: &Operation, right: &Operation) -> Option<(RuleId, u32, Gate)> {
@@ -322,7 +356,7 @@ fn candidate_fingerprint(
     source_indices: [usize; 2],
 ) -> [u8; 32] {
     let mut hash = Sha256::new();
-    hash.update(b"QUANTULATE-X-QOPT-CANDIDATE-V1\0");
+    hash.update(b"QUANTULATE-X-QOPT-CANDIDATE-V2\0");
     hash_string(&mut hash, &circuit.ir_version);
     hash.update(circuit.num_qubits.to_le_bytes());
     hash.update(circuit.num_clbits.to_le_bytes());
@@ -336,6 +370,7 @@ fn candidate_fingerprint(
     hash_string(&mut hash, descriptor.id.stable_name());
     hash.update(descriptor.version.to_le_bytes());
     hash_string(&mut hash, descriptor.theorem_ref);
+    hash_string(&mut hash, descriptor.circuit_context_theorem_ref);
     hash_string(&mut hash, descriptor.precondition);
     hash.update([match descriptor.equivalence {
         EquivalenceKind::ExactOperator => 0,
@@ -495,8 +530,13 @@ mod tests {
         assert_eq!(result.candidates[5].replacement[0].gate, Gate::Z);
         assert_eq!(
             result.candidates[0].circuit_context_proof_status,
-            ProofStatus::Unavailable
+            ProofStatus::Verified
         );
+        assert_eq!(
+            result.candidates[0].circuit_context_theorem_ref,
+            Some("QuantulateX.QProof.pauliXRule_qci_context")
+        );
+        assert_eq!(result.candidates[0].fingerprint_version, 2);
 
         let untrusted =
             ProofCatalog::from_untrusted("copied-but-unverified", ProofCatalog::qproof_v1().rules);
@@ -505,6 +545,55 @@ mod tests {
             unverified.candidates[0].local_proof_status,
             ProofStatus::Unverified
         );
+        assert_eq!(
+            unverified.candidates[0].circuit_context_proof_status,
+            ProofStatus::Unverified
+        );
+    }
+
+    #[test]
+    fn circuit_context_proof_is_unavailable_outside_the_proved_qci_subset() {
+        let catalog = ProofCatalog::qproof_v1();
+
+        let mut two_qubits = Circuit::new(2);
+        two_qubits.operations = vec![gate(Gate::X, 0, "x-1"), gate(Gate::X, 0, "x-2")];
+        let result = generate_candidates(&two_qubits, &catalog).unwrap();
+        assert_eq!(result.candidates[0].circuit_context_proof_status, ProofStatus::Unavailable);
+
+        let mut t_gate = Circuit::new(1);
+        t_gate.operations = vec![
+            gate(Gate::X, 0, "x-1"),
+            gate(Gate::X, 0, "x-2"),
+            gate(Gate::T, 0, "t"),
+        ];
+        let result = generate_candidates(&t_gate, &catalog).unwrap();
+        assert_eq!(result.candidates[0].circuit_context_proof_status, ProofStatus::Unavailable);
+
+        let mut classical = Circuit::new(1);
+        classical.num_clbits = 1;
+        classical.operations = vec![gate(Gate::X, 0, "x-1"), gate(Gate::X, 0, "x-2")];
+        let result = generate_candidates(&classical, &catalog).unwrap();
+        assert_eq!(result.candidates[0].circuit_context_proof_status, ProofStatus::Unavailable);
+
+        let mut feature = Circuit::new(1);
+        feature.required_features.push("future.dynamic-control".to_owned());
+        feature.operations = vec![gate(Gate::X, 0, "x-1"), gate(Gate::X, 0, "x-2")];
+        let result = generate_candidates(&feature, &catalog).unwrap();
+        assert_eq!(result.candidates[0].circuit_context_proof_status, ProofStatus::Unavailable);
+
+        for trailing in [
+            Operation::Measure { qubit: 0, target: 0, op_id: None },
+            Operation::Reset { qubit: 0, op_id: None },
+            Operation::Barrier { qubits: vec![0], op_id: None },
+        ] {
+            let mut circuit = Circuit::new(1);
+            if matches!(trailing, Operation::Measure { .. }) {
+                circuit.num_clbits = 1;
+            }
+            circuit.operations = vec![gate(Gate::X, 0, "x-1"), gate(Gate::X, 0, "x-2"), trailing];
+            let result = generate_candidates(&circuit, &catalog).unwrap();
+            assert_eq!(result.candidates[0].circuit_context_proof_status, ProofStatus::Unavailable);
+        }
     }
 
     #[test]
