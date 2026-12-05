@@ -1,0 +1,11 @@
+[package]
+name = "quantulate-x-qopt"
+version = "0.1.0"
+edition = "2021"
+description = "Proof-aware quantum circuit optimization proposals for Quantulate-X"
+license = "Apache-2.0"
+
+[dependencies]
+quantulate-x-qci = { git = "https://github.com/quantulate-x/qci", rev = "b2e271783bd74fdbdab45001892e1e78ffbc14de" }
+sha2 = "0.10"
+thiserror = "2"
