@@ -3,7 +3,7 @@ use sha2::{Digest, Sha256};
 use thiserror::Error;
 
 /// The immutable QProof revision whose catalog is embedded by this QOpt build.
-pub const QPROOF_CATALOG_REVISION: &str = "a61456532779a15c22ccc9b281ab2d238d9ed663";
+pub const QPROOF_CATALOG_REVISION: &str = "4ba76c541d496013ee300d9bf8eec05db351dbc7";
 
 /// Stable identifiers shared with QProof.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -65,7 +65,7 @@ impl ProofCatalog {
                     version: 1,
                     equivalence: EquivalenceKind::ExactOperator,
                     theorem_ref: "QuantulateX.QProof.pauliXRule_sound",
-                    circuit_context_theorem_ref: "QuantulateX.QProof.pauliXRule_qci_context",
+                    circuit_context_theorem_ref: "QuantulateX.QProof.pauliXRule_qci_embedded_context",
                     precondition: "two adjacent uncontrolled X gates on the same qubit",
                 },
                 RuleDescriptor {
@@ -73,7 +73,7 @@ impl ProofCatalog {
                     version: 1,
                     equivalence: EquivalenceKind::ExactOperator,
                     theorem_ref: "QuantulateX.QProof.pauliYRule_sound",
-                    circuit_context_theorem_ref: "QuantulateX.QProof.pauliYRule_qci_context",
+                    circuit_context_theorem_ref: "QuantulateX.QProof.pauliYRule_qci_embedded_context",
                     precondition: "two adjacent uncontrolled Y gates on the same qubit",
                 },
                 RuleDescriptor {
@@ -81,7 +81,7 @@ impl ProofCatalog {
                     version: 1,
                     equivalence: EquivalenceKind::ExactOperator,
                     theorem_ref: "QuantulateX.QProof.pauliZRule_sound",
-                    circuit_context_theorem_ref: "QuantulateX.QProof.pauliZRule_qci_context",
+                    circuit_context_theorem_ref: "QuantulateX.QProof.pauliZRule_qci_embedded_context",
                     precondition: "two adjacent uncontrolled Z gates on the same qubit",
                 },
                 RuleDescriptor {
@@ -90,7 +90,7 @@ impl ProofCatalog {
                     equivalence: EquivalenceKind::ExactOperator,
                     theorem_ref: "QuantulateX.QProof.phaseSAdjointInverseRule_sound",
                     circuit_context_theorem_ref:
-                        "QuantulateX.QProof.phaseSAdjointInverseRule_qci_context_both_orders",
+                        "QuantulateX.QProof.phaseSAdjointInverseRule_qci_embedded_context_both_orders",
                     precondition: "adjacent S and Sdg gates in either order on the same qubit",
                 },
                 RuleDescriptor {
@@ -98,7 +98,7 @@ impl ProofCatalog {
                     version: 1,
                     equivalence: EquivalenceKind::ExactOperator,
                     theorem_ref: "QuantulateX.QProof.phaseSSquareZRule_sound",
-                    circuit_context_theorem_ref: "QuantulateX.QProof.phaseSSquareZRule_qci_context",
+                    circuit_context_theorem_ref: "QuantulateX.QProof.phaseSSquareZRule_qci_embedded_context",
                     precondition: "two adjacent uncontrolled S gates on the same qubit",
                 },
                 RuleDescriptor {
@@ -107,7 +107,7 @@ impl ProofCatalog {
                     equivalence: EquivalenceKind::ExactOperator,
                     theorem_ref: "QuantulateX.QProof.hadamardInvolutionRule_sound",
                     circuit_context_theorem_ref:
-                        "QuantulateX.QProof.hadamardInvolutionRule_qci_context",
+                        "QuantulateX.QProof.hadamardInvolutionRule_qci_embedded_context",
                     precondition: "two adjacent uncontrolled H gates on the same qubit",
                 },
             ],
@@ -290,7 +290,7 @@ pub fn generate_candidates(
             } else {
                 ProofStatus::Unverified
             },
-            circuit_context_proof_status: if !supports_qci_single_qubit_context(circuit)
+            circuit_context_proof_status: if !supports_qci_embedded_context(circuit)
                 || descriptor.circuit_context_theorem_ref.is_empty()
             {
                 ProofStatus::Unavailable
@@ -311,8 +311,8 @@ pub fn generate_candidates(
 }
 
 /// Checks the exact QCI subset covered by QProof's circuit-context theorems.
-fn supports_qci_single_qubit_context(circuit: &Circuit) -> bool {
-    circuit.num_qubits == 1
+fn supports_qci_embedded_context(circuit: &Circuit) -> bool {
+    circuit.num_qubits > 0
         && circuit.num_clbits == 0
         && circuit.required_features.is_empty()
         && circuit.optional_features.is_empty()
@@ -320,7 +320,7 @@ fn supports_qci_single_qubit_context(circuit: &Circuit) -> bool {
             let Operation::Gate(gate) = operation else {
                 return false;
             };
-            gate.targets.as_slice() == [0]
+            gate.targets.len() == 1
                 && gate.controls.is_empty()
                 && gate.params.is_empty()
                 && matches!(
@@ -564,11 +564,20 @@ mod tests {
         let catalog = ProofCatalog::qproof_v1();
 
         let mut two_qubits = Circuit::new(2);
-        two_qubits.operations = vec![gate(Gate::X, 0, "x-1"), gate(Gate::X, 0, "x-2")];
+        two_qubits.operations = vec![
+            gate(Gate::H, 1, "context-before"),
+            gate(Gate::X, 0, "x-1"),
+            gate(Gate::X, 0, "x-2"),
+            gate(Gate::Z, 1, "context-after"),
+        ];
         let result = generate_candidates(&two_qubits, &catalog).unwrap();
         assert_eq!(
             result.candidates[0].circuit_context_proof_status,
-            ProofStatus::Unavailable
+            ProofStatus::Verified
+        );
+        assert_eq!(
+            result.candidates[0].circuit_context_theorem_ref,
+            Some("QuantulateX.QProof.pauliXRule_qci_embedded_context")
         );
 
         let mut controlled = Circuit::new(2);
