@@ -5,7 +5,7 @@ use sha2::{Digest, Sha256};
 use thiserror::Error;
 
 /// The immutable QProof revision whose catalog is embedded by this QOpt build.
-pub const QPROOF_CATALOG_REVISION: &str = "41052b302702683631adcfedce1253d2185d2e20";
+pub const QPROOF_CATALOG_REVISION: &str = "7b513c301898746619b79efb2e2cab9d83ce680c";
 
 /// An immutable snapshot of the proof catalog used for candidate generation.
 #[derive(Debug, Clone, PartialEq, Eq)]
