@@ -113,6 +113,153 @@ pub enum OptimizationError {
     InvalidCircuit(String),
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SelectedRewrite {
+    pub rule_id: String,
+    pub fingerprint: [u8; 32],
+    pub source_operation_indices: [usize; 2],
+    pub replacement_operation_count: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SelectedOperationProvenance {
+    pub output_index: usize,
+    pub source_operation_indices: Vec<usize>,
+    pub rule_id: Option<String>,
+    pub candidate_fingerprint: Option<[u8; 32]>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct SelectedOptimizationResult {
+    pub circuit: Circuit,
+    pub applied_rewrites: Vec<SelectedRewrite>,
+    pub operation_provenance: Vec<SelectedOperationProvenance>,
+}
+
+#[derive(Debug, Error)]
+pub enum ApplyCandidatesError {
+    #[error("invalid QCI circuit: {0}")]
+    InvalidCircuit(String),
+    #[error("no candidate matches fingerprint {0}")]
+    UnknownFingerprint(String),
+    #[error("candidate fingerprint was selected more than once: {0}")]
+    DuplicateFingerprint(String),
+    #[error("candidate {0} is not verified in both local and circuit context")]
+    UnverifiedCandidate(String),
+    #[error("candidate {0} touches an operation with an op_id; applying it would discard observable metadata")]
+    IdentifiedOperation(String),
+    #[error("selected candidates overlap at source operation index {0}")]
+    OverlappingCandidates(usize),
+}
+
+/// Applies exactly the candidates selected by their full 32-byte fingerprints.
+///
+/// Fingerprints are resolved against a fresh deterministic generation pass on
+/// the exact input circuit and pinned QProof catalog. Unknown, duplicate,
+/// unverified, metadata-destructive, or overlapping selections are rejected.
+/// An empty selection returns an unchanged clone. The input is never mutated.
+pub fn apply_selected_candidates(
+    circuit: &Circuit,
+    fingerprints: &[[u8; 32]],
+) -> Result<SelectedOptimizationResult, ApplyCandidatesError> {
+    circuit
+        .validate()
+        .map_err(|error| ApplyCandidatesError::InvalidCircuit(error.to_string()))?;
+
+    let generated = generate_candidates(circuit, &ProofCatalog::qproof_v1())
+        .map_err(|error| ApplyCandidatesError::InvalidCircuit(error.to_string()))?;
+    let mut selected = Vec::with_capacity(fingerprints.len());
+    let mut requested = HashSet::new();
+
+    for fingerprint in fingerprints {
+        let fingerprint_text = encode_fingerprint(fingerprint);
+        if !requested.insert(*fingerprint) {
+            return Err(ApplyCandidatesError::DuplicateFingerprint(fingerprint_text));
+        }
+        let candidate = generated
+            .candidates
+            .iter()
+            .find(|candidate| candidate.fingerprint == *fingerprint)
+            .ok_or_else(|| ApplyCandidatesError::UnknownFingerprint(fingerprint_text.clone()))?;
+        if candidate.local_proof_status != ProofStatus::Verified
+            || candidate.circuit_context_proof_status != ProofStatus::Verified
+        {
+            return Err(ApplyCandidatesError::UnverifiedCandidate(fingerprint_text));
+        }
+        if candidate.source_operation_ids.iter().any(Option::is_some) {
+            return Err(ApplyCandidatesError::IdentifiedOperation(fingerprint_text));
+        }
+        selected.push(candidate.clone());
+    }
+
+    selected.sort_by_key(|candidate| candidate.source_indices);
+    let mut occupied = HashSet::new();
+    for candidate in &selected {
+        for index in candidate.source_indices {
+            if !occupied.insert(index) {
+                return Err(ApplyCandidatesError::OverlappingCandidates(index));
+            }
+        }
+    }
+
+    let mut circuit_out = circuit.clone();
+    circuit_out.operations.clear();
+    let mut applied_rewrites = Vec::with_capacity(selected.len());
+    let mut operation_provenance = Vec::new();
+    let mut selected_by_start = selected
+        .into_iter()
+        .map(|candidate| (candidate.source_indices[0], candidate))
+        .collect::<std::collections::BTreeMap<_, _>>();
+
+    let mut index = 0;
+    while index < circuit.operations.len() {
+        if let Some(candidate) = selected_by_start.remove(&index) {
+            let replacement_count = candidate.replacement.len();
+            let rule_id = candidate.rule_id.stable_name().to_owned();
+            for replacement in candidate.replacement {
+                let output_index = circuit_out.operations.len();
+                circuit_out.operations.push(Operation::Gate(replacement));
+                operation_provenance.push(SelectedOperationProvenance {
+                    output_index,
+                    source_operation_indices: candidate.source_indices.to_vec(),
+                    rule_id: Some(rule_id.clone()),
+                    candidate_fingerprint: Some(candidate.fingerprint),
+                });
+            }
+            applied_rewrites.push(SelectedRewrite {
+                rule_id,
+                fingerprint: candidate.fingerprint,
+                source_operation_indices: candidate.source_indices,
+                replacement_operation_count: replacement_count,
+            });
+            index += 2;
+        } else {
+            let output_index = circuit_out.operations.len();
+            circuit_out.operations.push(circuit.operations[index].clone());
+            operation_provenance.push(SelectedOperationProvenance {
+                output_index,
+                source_operation_indices: vec![index],
+                rule_id: None,
+                candidate_fingerprint: None,
+            });
+            index += 1;
+        }
+    }
+
+    circuit_out
+        .validate()
+        .map_err(|error| ApplyCandidatesError::InvalidCircuit(error.to_string()))?;
+    Ok(SelectedOptimizationResult {
+        circuit: circuit_out,
+        applied_rewrites,
+        operation_provenance,
+    })
+}
+
+fn encode_fingerprint(fingerprint: &[u8; 32]) -> String {
+    fingerprint.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
 /// Scans adjacent QCI operations and returns proof-gated rewrite proposals.
 ///
 /// The input circuit is validated and never mutated. Candidate generation is
@@ -892,6 +1039,87 @@ mod tests {
             changed.candidates[0].fingerprint,
             changed_controlled_context.candidates[0].fingerprint
         );
+    }
+
+    #[test]
+    fn selected_candidate_application_applies_only_requested_fingerprints() {
+        let mut circuit = Circuit::new(1);
+        circuit.operations = vec![
+            Operation::Gate(GateOperation::new(Gate::X, vec![0])),
+            Operation::Gate(GateOperation::new(Gate::X, vec![0])),
+            Operation::Gate(GateOperation::new(Gate::H, vec![0])),
+            Operation::Gate(GateOperation::new(Gate::H, vec![0])),
+        ];
+        let original = circuit.clone();
+        let proposals = generate_candidates(&circuit, &ProofCatalog::qproof_v1()).unwrap();
+        assert_eq!(proposals.candidates.len(), 2);
+
+        let selected = apply_selected_candidates(
+            &circuit,
+            &[proposals.candidates[1].fingerprint],
+        )
+        .unwrap();
+        assert_eq!(circuit, original);
+        assert_eq!(selected.applied_rewrites.len(), 1);
+        assert_eq!(selected.applied_rewrites[0].source_operation_indices, [2, 3]);
+        assert_eq!(selected.circuit.operations[0], original.operations[0]);
+        assert_eq!(selected.circuit.operations[1], original.operations[1]);
+        assert_eq!(
+            selected.circuit.operations[2],
+            Operation::Gate(GateOperation::new(Gate::I, vec![0]))
+        );
+    }
+
+    #[test]
+    fn selected_candidate_application_rejects_unknown_duplicate_and_overlapping_choices() {
+        let mut circuit = Circuit::new(1);
+        circuit.operations = vec![
+            Operation::Gate(GateOperation::new(Gate::X, vec![0])),
+            Operation::Gate(GateOperation::new(Gate::X, vec![0])),
+            Operation::Gate(GateOperation::new(Gate::X, vec![0])),
+        ];
+        let proposals = generate_candidates(&circuit, &ProofCatalog::qproof_v1()).unwrap();
+        assert!(matches!(
+            apply_selected_candidates(&circuit, &[[0; 32]]),
+            Err(ApplyCandidatesError::UnknownFingerprint(_))
+        ));
+        assert!(matches!(
+            apply_selected_candidates(
+                &circuit,
+                &[proposals.candidates[0].fingerprint, proposals.candidates[0].fingerprint]
+            ),
+            Err(ApplyCandidatesError::DuplicateFingerprint(_))
+        ));
+        assert!(matches!(
+            apply_selected_candidates(
+                &circuit,
+                &[
+                    proposals.candidates[0].fingerprint,
+                    proposals.candidates[1].fingerprint
+                ]
+            ),
+            Err(ApplyCandidatesError::OverlappingCandidates(1))
+        ));
+    }
+
+    #[test]
+    fn selected_candidate_application_refuses_to_discard_operation_ids() {
+        let mut circuit = Circuit::new(1);
+        circuit.operations = vec![gate(Gate::X, 0, "first"), gate(Gate::X, 0, "second")];
+        let proposal = generate_candidates(&circuit, &ProofCatalog::qproof_v1()).unwrap();
+        assert!(matches!(
+            apply_selected_candidates(&circuit, &[proposal.candidates[0].fingerprint]),
+            Err(ApplyCandidatesError::IdentifiedOperation(_))
+        ));
+    }
+
+    #[test]
+    fn empty_candidate_selection_returns_an_unchanged_circuit() {
+        let mut circuit = Circuit::new(1);
+        circuit.operations = vec![Operation::Gate(GateOperation::new(Gate::H, vec![0]))];
+        let result = apply_selected_candidates(&circuit, &[]).unwrap();
+        assert_eq!(result.circuit, circuit);
+        assert!(result.applied_rewrites.is_empty());
     }
 
     #[test]
