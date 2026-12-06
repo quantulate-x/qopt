@@ -234,6 +234,13 @@ impl EGraph {
     }
 }
 
+/// Hard ceilings for allocated graph storage and rewrite iterations.
+///
+/// E-node/e-class ceilings bound allocated class slots, not only live roots:
+/// union-find retains IDs after merges, so this conservative measure also
+/// bounds storage retained by the graph. Use EGraph::with_limits when
+/// constructing the initial graph; saturate applies the same limits to
+/// subsequent rewrite passes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SaturationLimits {
     pub iterations: usize,
@@ -512,6 +519,23 @@ mod tests {
         )
         .unwrap();
         assert_eq!(report.stop_reason, SaturationStopReason::IterationLimit);
+    }
+
+    #[test]
+    fn initial_graph_construction_obeys_limits() {
+        let limits = SaturationLimits {
+            iterations: 10,
+            e_nodes: 2,
+            e_classes: 10,
+        };
+        let mut graph = EGraph::with_limits(limits);
+        graph.add(ENode::leaf("first")).unwrap();
+        graph.add(ENode::leaf("second")).unwrap();
+        assert_eq!(
+            graph.add(ENode::leaf("third")),
+            Err(EGraphError::ResourceLimit)
+        );
+        assert_eq!(graph.classes.len(), 2);
     }
 
     #[test]
