@@ -532,7 +532,15 @@ fn supports_qci_controlled_embedded_context(circuit: &Circuit) -> bool {
                 && gate.params.is_empty()
                 && matches!(
                     gate.gate,
-                    Gate::I | Gate::X | Gate::Y | Gate::Z | Gate::H | Gate::S | Gate::Sdg | Gate::T | Gate::Tdg
+                    Gate::I
+                        | Gate::X
+                        | Gate::Y
+                        | Gate::Z
+                        | Gate::H
+                        | Gate::S
+                        | Gate::Sdg
+                        | Gate::T
+                        | Gate::Tdg
                 )
         })
 }
@@ -1098,10 +1106,13 @@ mod tests {
                 ProofStatus::Verified
             );
             assert_eq!(candidate.replacement[0].gate, Gate::I);
-            assert_eq!(candidate.replacement[0].controls, vec![Control {
-                qubit: 0,
-                value: false,
-            }]);
+            assert_eq!(
+                candidate.replacement[0].controls,
+                vec![Control {
+                    qubit: 0,
+                    value: false,
+                }]
+            );
         }
     }
 
