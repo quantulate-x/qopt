@@ -232,7 +232,9 @@ where
     unreachable!("the iteration loop always returns")
 }
 
-/// Converts an e-class into a concrete expression using a caller-provided cost.
+/// Converts an e-class into a concrete expression using a caller-provided total cost.
+/// The callback receives the operator and the already-computed child costs, and must
+/// return the complete cost of that node including its children.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExtractedExpr {
     pub op: String,
@@ -283,7 +285,7 @@ where
                 if !ready { continue; }
                 let own_cost = node_cost(&node.op, &child_costs);
                 if !own_cost.is_finite() || own_cost < 0.0 { return Err(ExtractError::InvalidCost); }
-                let total = own_cost + child_costs.iter().sum::<f64>();
+                let total = own_cost;
                 let improve = best.get(class_id).map_or(true, |(old, _)| total < *old);
                 if improve {
                     best.insert(*class_id, (total, node));
@@ -330,13 +332,27 @@ mod tests {
         let expensive = graph.add_expr("expensive", &[x]).unwrap();
         let cheap = graph.add(ENode::leaf("cheap")).unwrap();
         graph.union(expensive, cheap).unwrap();
-        let result = extract(&mut graph, expensive, |op, _| match op {
+        let result = extract(&mut graph, expensive, |op, children| match op {
             "cheap" => 1.0,
             "x" => 1.0,
-            _ => 10.0,
+            "expensive" => children[0] + 10.0,
+            _ => 100.0,
         }).unwrap();
         assert_eq!(result.expression.op, "cheap");
         assert_eq!(result.cost, 1.0);
+    }
+
+    #[test]
+    fn extraction_cost_callback_can_include_child_costs() {
+        let mut graph = EGraph::new();
+        let leaf = graph.add(ENode::leaf("leaf")).unwrap();
+        let root = graph.add_expr("parent", &[leaf]).unwrap();
+        let result = extract(&mut graph, root, |op, children| match op {
+            "leaf" => 2.0,
+            "parent" => children[0] + 3.0,
+            _ => 100.0,
+        }).unwrap();
+        assert_eq!(result.cost, 5.0);
     }
 
     #[test]
