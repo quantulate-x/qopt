@@ -1263,7 +1263,7 @@ mod tests {
 
         let mut parameterized = Circuit::new(1);
         let mut rotation = GateOperation::new(Gate::Rx, vec![0]);
-        rotation.params.push(Parameter::angle_radians(0.0));
+        rotation.params.push(Parameter::angle_radians(0.25));
         parameterized.operations = vec![
             gate(Gate::X, 0, "x-1"),
             gate(Gate::X, 0, "x-2"),
@@ -1336,7 +1336,7 @@ mod tests {
     }
 
     #[test]
-    fn rejects_non_adjacent_controlled_parameterized_and_different_qubit_patterns() {
+    fn rejects_non_adjacent_mismatched_controls_and_non_inverse_angles() {
         let mut circuit = Circuit::new(2);
         circuit.operations = vec![
             gate(Gate::X, 0, "x-1"),
