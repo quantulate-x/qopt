@@ -1071,6 +1071,41 @@ mod tests {
     }
 
     #[test]
+    fn t_tdg_inverse_candidates_support_both_orders_and_controls() {
+        for (first, second) in [(Gate::T, Gate::Tdg), (Gate::Tdg, Gate::T)] {
+            let mut left = GateOperation::new(first, vec![1]);
+            left.controls.push(Control {
+                qubit: 0,
+                value: false,
+            });
+            let mut right = GateOperation::new(second, vec![1]);
+            right.controls = left.controls.clone();
+            let mut circuit = Circuit::new(2);
+            circuit.operations = vec![Operation::Gate(left), Operation::Gate(right)];
+
+            let result = generate_candidates(&circuit, &ProofCatalog::qproof_v1()).unwrap();
+            assert_eq!(result.candidates.len(), 1);
+            let candidate = &result.candidates[0];
+            assert_eq!(candidate.rule_id, RuleId::PhaseTAdjointInverse);
+            assert_eq!(
+                candidate.circuit_context_theorem_ref,
+                Some(
+                    "Quosep.QProof.phaseTAdjointInverseRule_qci_controlled_embedded_context_both_orders"
+                )
+            );
+            assert_eq!(
+                candidate.circuit_context_proof_status,
+                ProofStatus::Verified
+            );
+            assert_eq!(candidate.replacement[0].gate, Gate::I);
+            assert_eq!(candidate.replacement[0].controls, vec![Control {
+                qubit: 0,
+                value: false,
+            }]);
+        }
+    }
+
+    #[test]
     fn circuit_context_proof_requires_the_entire_circuit_to_fit_the_proved_subset() {
         let catalog = ProofCatalog::qproof_v1();
 
