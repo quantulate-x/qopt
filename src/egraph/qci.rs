@@ -1,6 +1,6 @@
 //! QCI circuit encoding and proof-gated equality saturation.
 
-use std::collections::{HashSet, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use quosep_qci::{Circuit, Control, Gate, GateOperation, Operation, Parameter, ParameterType};
 
@@ -18,6 +18,25 @@ pub enum CircuitCostModel {
     TwoQubitGateCount,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AppliedRewrite {
+    pub rule_id: String,
+    pub fingerprint: [u8; 32],
+    /// Original input operation indices consumed by this rewrite.
+    pub source_operation_indices: Vec<usize>,
+    pub replacement_operation_count: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OperationProvenance {
+    pub output_index: usize,
+    /// Original input operations contributing to this output operation.
+    pub source_operation_indices: Vec<usize>,
+    /// Present when this operation was introduced by a verified rewrite.
+    pub rule_id: Option<String>,
+    pub candidate_fingerprint: Option<[u8; 32]>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct QciEGraphResult {
     pub circuit: Circuit,
@@ -28,6 +47,23 @@ pub struct QciEGraphResult {
     pub equivalent_circuits: usize,
     /// Number of unique verified rewrites added to the graph.
     pub accepted_rewrites: usize,
+    /// Verified rewrite applications encountered during saturation.
+    pub applied_rewrites: Vec<AppliedRewrite>,
+    /// Per-output-operation provenance back to the original input circuit.
+    pub operation_provenance: Vec<OperationProvenance>,
+}
+
+#[derive(Debug, Clone)]
+struct RewriteState {
+    circuit: Circuit,
+    operation_origins: Vec<OperationOrigin>,
+}
+
+#[derive(Debug, Clone)]
+struct OperationOrigin {
+    source_operation_indices: Vec<usize>,
+    rule_id: Option<String>,
+    candidate_fingerprint: Option<[u8; 32]>,
 }
 
 #[derive(Debug)]
@@ -82,16 +118,39 @@ pub fn optimize_qci_circuit(
     let catalog = ProofCatalog::qproof_v1();
     let mut graph = EGraph::with_limits(limits);
     let root = add_circuit(&mut graph, circuit)?;
-    let mut queue = VecDeque::from([circuit.clone()]);
-    let mut seen = HashSet::from([encode_circuit(circuit)]);
+    let initial_state = RewriteState {
+        circuit: circuit.clone(),
+        operation_origins: (0..circuit.operations.len())
+            .map(|index| OperationOrigin {
+                source_operation_indices: vec![index],
+                rule_id: None,
+                candidate_fingerprint: None,
+            })
+            .collect(),
+    };
+    let initial_key = encode_circuit(circuit);
+    let mut queue = VecDeque::from([initial_state]);
+    let mut seen = HashSet::from([initial_key.clone()]);
+    let mut provenance_by_circuit = HashMap::from([(initial_key, Vec::<OperationOrigin>::new())]);
+    provenance_by_circuit.insert(
+        encode_circuit(circuit),
+        (0..circuit.operations.len())
+            .map(|index| OperationOrigin {
+                source_operation_indices: vec![index],
+                rule_id: None,
+                candidate_fingerprint: None,
+            })
+            .collect(),
+    );
     let mut accepted_rewrites = 0usize;
+    let mut applied_rewrites = Vec::new();
 
     let saturation = saturate(&mut graph, limits, |graph| {
         let Some(current) = queue.pop_front() else {
             return false;
         };
 
-        let Ok(proposals) = generate_candidates(&current, &catalog) else {
+        let Ok(proposals) = generate_candidates(&current.circuit, &catalog) else {
             return true;
         };
 
@@ -108,27 +167,53 @@ pub fn optimize_qci_circuit(
                 continue;
             }
 
-            let mut rewritten = current.clone();
             let start = proposal.source_indices[0];
             let end = proposal.source_indices[1] + 1;
-            rewritten.operations.splice(
+            let mut source_operation_indices = current.operation_origins[start..end]
+                .iter()
+                .flat_map(|origin| origin.source_operation_indices.iter().copied())
+                .collect::<Vec<_>>();
+            source_operation_indices.sort_unstable();
+            source_operation_indices.dedup();
+
+            let rule_id = proposal.rule_id.stable_name().to_owned();
+            let fingerprint = proposal.fingerprint;
+            let replacement = proposal.replacement;
+            let replacement_count = replacement.len();
+            let mut rewritten = current.clone();
+            rewritten.circuit.operations.splice(
                 start..end,
-                proposal.replacement.into_iter().map(Operation::Gate),
+                replacement.iter().cloned().map(Operation::Gate),
             );
-            if rewritten.validate().is_err() {
+            rewritten.operation_origins.splice(
+                start..end,
+                (0..replacement_count).map(|_| OperationOrigin {
+                    source_operation_indices: source_operation_indices.clone(),
+                    rule_id: Some(rule_id.clone()),
+                    candidate_fingerprint: Some(fingerprint),
+                }),
+            );
+            if rewritten.circuit.validate().is_err() {
                 continue;
             }
 
-            let key = encode_circuit(&rewritten);
+            let key = encode_circuit(&rewritten.circuit);
             if seen.contains(&key) {
                 continue;
             }
 
-            match add_circuit(graph, &rewritten) {
+            match add_circuit(graph, &rewritten.circuit) {
                 Ok(rewritten_root) => {
-                    seen.insert(key);
+                    seen.insert(key.clone());
+                    provenance_by_circuit.insert(key, rewritten.operation_origins.clone());
                     let _ = graph.union(root, rewritten_root);
                     queue.push_back(rewritten);
+                    applied_rewrites.push(AppliedRewrite {
+                        rule_id,
+                        fingerprint,
+                        source_operation_indices,
+                        replacement_operation_count: replacement_count,
+                    });
                     accepted_rewrites += 1;
                 }
                 Err(EGraphError::ResourceLimit) => break,
@@ -149,6 +234,27 @@ pub fn optimize_qci_circuit(
     extracted
         .validate()
         .map_err(|error| QciEGraphError::InvalidCircuit(error.to_string()))?;
+    let extracted_key = encode_circuit(&extracted);
+    let origins = provenance_by_circuit.get(&extracted_key).ok_or_else(|| {
+        QciEGraphError::InvalidEncoding(
+            "extracted representative has no recorded source provenance".into(),
+        )
+    })?;
+    if origins.len() != extracted.operations.len() {
+        return Err(QciEGraphError::InvalidEncoding(
+            "operation provenance length does not match extracted circuit".into(),
+        ));
+    }
+    let operation_provenance = origins
+        .iter()
+        .enumerate()
+        .map(|(output_index, origin)| OperationProvenance {
+            output_index,
+            source_operation_indices: origin.source_operation_indices.clone(),
+            rule_id: origin.rule_id.clone(),
+            candidate_fingerprint: origin.candidate_fingerprint,
+        })
+        .collect();
 
     Ok(QciEGraphResult {
         circuit: extracted,
@@ -157,6 +263,8 @@ pub fn optimize_qci_circuit(
         saturation,
         equivalent_circuits: seen.len(),
         accepted_rewrites,
+        applied_rewrites,
+        operation_provenance,
     })
 }
 
@@ -597,6 +705,12 @@ mod tests {
         );
         assert_eq!(result.cost, 2.0);
         assert!(result.accepted_rewrites >= 1);
+        assert_eq!(result.applied_rewrites.len(), result.accepted_rewrites);
+        assert_eq!(result.applied_rewrites[0].rule_id, "pauli.x.involution");
+        assert_eq!(result.applied_rewrites[0].source_operation_indices, vec![0, 1]);
+        assert_eq!(result.operation_provenance.len(), result.circuit.operations.len());
+        assert_eq!(result.operation_provenance[0].source_operation_indices, vec![0, 1]);
+        assert_eq!(result.operation_provenance[0].rule_id.as_deref(), Some("pauli.x.involution"));
         assert_eq!(
             result.saturation.stop_reason,
             SaturationStopReason::Saturated
