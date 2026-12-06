@@ -4,8 +4,8 @@ use std::collections::HashSet;
 
 use quosep_qci::{Circuit, Control, Gate, GateOperation, Operation, ParameterType};
 use quosep_qproof_catalog::{
-    match_pattern, matches_controlled_swap_pair, ControlledRuleDescriptor, GateSymbol, RULES_V1,
-    CONTROLLED_SWAP_RULE_V1,
+    match_pattern, matches_controlled_swap_pair, ControlledRuleDescriptor, GateSymbol,
+    CONTROLLED_SWAP_RULE_V1, RULES_V1,
 };
 pub use quosep_qproof_catalog::{EquivalenceKind, RuleDescriptor, RuleId};
 use sha2::{Digest, Sha256};
@@ -486,9 +486,7 @@ fn supports_controlled_swap_context(circuit: &Circuit) -> bool {
             let Operation::Gate(gate) = operation else {
                 return false;
             };
-            gate.gate == Gate::Swap
-                && gate.targets.len() == 2
-                && gate.params.is_empty()
+            gate.gate == Gate::Swap && gate.targets.len() == 2 && gate.params.is_empty()
         })
 }
 
@@ -935,10 +933,7 @@ mod tests {
         assert_eq!(candidate.source_indices, [1, 2]);
         assert!(candidate.replacement.is_empty());
         assert_eq!(candidate.fingerprint_version, 4);
-        assert_eq!(
-            candidate.local_proof_status,
-            ProofStatus::Verified
-        );
+        assert_eq!(candidate.local_proof_status, ProofStatus::Verified);
         assert_eq!(
             candidate.circuit_context_proof_status,
             ProofStatus::Verified
@@ -961,10 +956,7 @@ mod tests {
 
         let mut reversed_targets = left.clone();
         reversed_targets.targets = vec![2, 1];
-        circuit.operations = vec![
-            Operation::Gate(left),
-            Operation::Gate(reversed_targets),
-        ];
+        circuit.operations = vec![Operation::Gate(left), Operation::Gate(reversed_targets)];
         assert!(generate_candidates(&circuit, &ProofCatalog::qproof_v1())
             .unwrap()
             .candidates
@@ -1005,10 +997,7 @@ mod tests {
             qubit: 2,
             value: true,
         });
-        circuit.operations = vec![
-            Operation::Gate(swap.clone()),
-            Operation::Gate(swap),
-        ];
+        circuit.operations = vec![Operation::Gate(swap.clone()), Operation::Gate(swap)];
 
         let proposals = generate_candidates(&circuit, &ProofCatalog::qproof_v1()).unwrap();
         assert_eq!(proposals.candidates.len(), 1);
@@ -1020,10 +1009,7 @@ mod tests {
             selected.applied_rewrites[0].rule_id,
             "controlled-swap.involution"
         );
-        assert_eq!(
-            selected.applied_rewrites[0].replacement_operation_count,
-            0
-        );
+        assert_eq!(selected.applied_rewrites[0].replacement_operation_count, 0);
         assert!(selected.operation_provenance.is_empty());
     }
 
