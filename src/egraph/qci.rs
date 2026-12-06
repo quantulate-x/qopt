@@ -80,7 +80,7 @@ pub fn optimize_qci_circuit(
         .map_err(|error| QciEGraphError::InvalidCircuit(error.to_string()))?;
 
     let catalog = ProofCatalog::qproof_v1();
-    let mut graph = EGraph::new();
+    let mut graph = EGraph::with_limits(limits);
     let root = add_circuit(&mut graph, circuit)?;
     let mut queue = VecDeque::from([circuit.clone()]);
     let mut seen = HashSet::from([encode_circuit(circuit)]);
@@ -120,14 +120,19 @@ pub fn optimize_qci_circuit(
             }
 
             let key = encode_circuit(&rewritten);
-            if !seen.insert(key) {
+            if seen.contains(&key) {
                 continue;
             }
 
-            if let Ok(rewritten_root) = add_circuit(graph, &rewritten) {
-                let _ = graph.union(root, rewritten_root);
-                queue.push_back(rewritten);
-                accepted_rewrites += 1;
+            match add_circuit(graph, &rewritten) {
+                Ok(rewritten_root) => {
+                    seen.insert(key);
+                    let _ = graph.union(root, rewritten_root);
+                    queue.push_back(rewritten);
+                    accepted_rewrites += 1;
+                }
+                Err(EGraphError::ResourceLimit) => break,
+                Err(_) => break,
             }
         }
 
