@@ -721,6 +721,39 @@ mod tests {
     }
 
     #[test]
+    fn egraph_applies_verified_controlled_swap_cancellation() {
+        let mut circuit = Circuit::new(3);
+        let mut swap = GateOperation::new(Gate::Swap, vec![0, 1]);
+        swap.controls.push(Control {
+            qubit: 2,
+            value: false,
+        });
+        circuit.operations = vec![
+            Operation::Gate(swap.clone()),
+            Operation::Gate(swap),
+        ];
+        let result = optimize_qci_circuit(
+            &circuit,
+            SaturationLimits::default(),
+            CircuitCostModel::GateCount,
+        )
+        .unwrap();
+
+        assert!(result.circuit.operations.is_empty());
+        assert_eq!(result.accepted_rewrites, 1);
+        assert_eq!(
+            result.applied_rewrites[0].rule_id,
+            "controlled-swap.involution"
+        );
+        assert_eq!(
+            result.applied_rewrites[0].source_operation_indices,
+            vec![0, 1]
+        );
+        assert!(result.operation_provenance.is_empty());
+        assert_eq!(result.cost, 0.0);
+    }
+
+    #[test]
     fn operation_ids_are_not_dropped_by_proof_rewrites() {
         let mut first = GateOperation::new(Gate::X, vec![0]);
         first.op_id = Some("x-1".into());
