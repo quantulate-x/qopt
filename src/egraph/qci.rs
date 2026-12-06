@@ -8,7 +8,7 @@ use quosep_qci::{
 
 use super::{
     extract, saturate, EGraph, EGraphError, ENode, ExtractError, ExtractedExpr, Extraction,
-    SaturationLimits, SaturationReport, SaturationStopReason,
+    SaturationLimits, SaturationReport,
 };
 use crate::{generate_candidates, ProofCatalog, ProofStatus};
 
@@ -157,15 +157,6 @@ fn add_circuit(graph: &mut EGraph, circuit: &Circuit) -> Result<super::Id, EGrap
         .map(|operation| graph.add(ENode::leaf(encode_operation(operation))))
         .collect::<Result<Vec<_>, _>>()?;
     graph.add_expr(encode_circuit_header(circuit), &operations)
-}
-
-fn encode_circuit(circuit: &Circuit) -> String {
-    let mut encoded = encode_circuit_header(circuit);
-    for operation in &circuit.operations {
-        encoded.push('|');
-        encoded.push_str(&encode_operation(operation));
-    }
-    encoded
 }
 
 fn encode_circuit_header(circuit: &Circuit) -> String {
@@ -375,7 +366,7 @@ fn operation_cost(encoded: &str, model: CircuitCostModel) -> Option<f64> {
         ("gate", CircuitCostModel::GateCount) => Some(1.0),
         ("gate", CircuitCostModel::TwoQubitGateCount) => {
             let tag = fields.next()?.parse::<u32>().ok()?;
-            Some(f64::from(matches!(tag, 12 | 13)))
+            Some(if matches!(tag, 12 | 13) { 1.0 } else { 0.0 })
         }
         ("measure" | "reset" | "barrier", _) => Some(0.0),
         _ => None,
@@ -385,6 +376,7 @@ fn operation_cost(encoded: &str, model: CircuitCostModel) -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::egraph::SaturationStopReason;
     use quosep_qci::{Gate, GateOperation};
 
     fn gate(gate: Gate, qubit: u32) -> Operation {
@@ -407,7 +399,6 @@ mod tests {
             Operation::Measure { qubit: 2, target: 1, op_id: None },
             Operation::Reset { qubit: 1, op_id: Some("reset".into()) },
         ];
-        let encoded = encode_circuit(&circuit);
         let expression = ExtractedExpr {
             op: encode_circuit_header(&circuit),
             children: circuit.operations.iter().map(|operation| ExtractedExpr {
@@ -416,7 +407,7 @@ mod tests {
             }).collect(),
         };
         assert_eq!(decode_circuit_expr(&expression).unwrap(), circuit);
-        assert!(encoded.starts_with("circuit|"));
+        assert!(expression.op.starts_with("circuit|"));
     }
 
     #[test]
@@ -481,6 +472,6 @@ mod tests {
             CircuitCostModel::TwoQubitGateCount,
         ).unwrap();
         assert_eq!(result.cost, 1.0);
-        assert_eq!(result.circuit.operations, vec![gate(Gate::I, 0), gate(Gate::Cz, 0)]);
+        assert_eq!(result.circuit.operations, circuit.operations);
     }
 }
