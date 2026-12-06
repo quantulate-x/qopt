@@ -34,7 +34,7 @@ QOpt now includes an independent, generic e-graph core in `quosep_qopt::egraph`:
 - Minimum-cost acyclic extraction through a caller-supplied cost function.
 - Explicit stop reasons; exhausting a budget is not reported as saturation.
 
-This is an infrastructure layer, not yet a quantum rewrite engine. It intentionally defines no quantum rewrite rules and does not change the existing proof-gated candidate generator. Callers must only add equalities justified by QProof; the graph itself is not a proof checker. The next integration step is a QProof-backed rule adapter and a QCI circuit encoding, followed by circuit-aware cost models and benchmarks.
+This is an infrastructure layer, not yet a quantum rewrite engine. It intentionally defines no quantum rewrite rules and does not change the existing proof-gated candidate generator. Callers must only add equalities justified by QProof; the graph itself is not a proof checker. The QCI adapter is available as `quosep_qopt::egraph::qci::optimize_qci_circuit`. It uses the pinned, trusted QProof v1 catalog and admits a whole-circuit equality only when both the local and circuit-context proof statuses are verified. It currently supports gate-count and two-qubit-gate-count extraction costs. Operation IDs are preserved by refusing rewrites that would collapse identified operations; measurement/reset/barrier and unsupported gate contexts remain untouched. Circuit depth and hardware-aware costs are not implemented yet.
 
 The existing adjacent-pair generator remains unchanged. No commutation, gate reordering, barriers/measurement/reset crossing, global-phase rewrite, runtime prediction, or circuit mutation is introduced by this foundation.
 
