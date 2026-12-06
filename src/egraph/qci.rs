@@ -642,7 +642,11 @@ mod tests {
     #[test]
     fn extracts_using_two_qubit_gate_cost() {
         let mut circuit = Circuit::new(2);
-        circuit.operations = vec![gate(Gate::X, 0), gate(Gate::X, 0), gate(Gate::Cz, 0)];
+        circuit.operations = vec![
+            gate(Gate::X, 0),
+            gate(Gate::X, 0),
+            Operation::Gate(GateOperation::new(Gate::Cz, vec![0, 1])),
+        ];
         let result = optimize_qci_circuit(
             &circuit,
             SaturationLimits::default(),
