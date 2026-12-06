@@ -255,14 +255,14 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 fn unhex(value: &str) -> Result<Vec<u8>, QciEGraphError> {
-    if value.len() % 2 != 0 {
+    if !value.len().is_multiple_of(2) {
         return Err(QciEGraphError::InvalidEncoding(
             "odd-length hex field".into(),
         ));
     }
     value
         .as_bytes()
-        .chunks_exact(2)
+        .chunks(2)
         .map(|pair| {
             let digit = |byte: u8| match byte {
                 b'0'..=b'9' => Ok(byte - b'0'),
