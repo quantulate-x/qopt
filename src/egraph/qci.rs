@@ -172,10 +172,10 @@ pub fn optimize_qci_circuit(
             let replacement = proposal.replacement;
             let replacement_count = replacement.len();
             let mut rewritten = current.clone();
-            rewritten.circuit.operations.splice(
-                start..end,
-                replacement.iter().cloned().map(Operation::Gate),
-            );
+            rewritten
+                .circuit
+                .operations
+                .splice(start..end, replacement.iter().cloned().map(Operation::Gate));
             rewritten.operation_origins.splice(
                 start..end,
                 (0..replacement_count).map(|_| OperationOrigin {
@@ -698,10 +698,22 @@ mod tests {
         assert!(result.accepted_rewrites >= 1);
         assert_eq!(result.applied_rewrites.len(), result.accepted_rewrites);
         assert_eq!(result.applied_rewrites[0].rule_id, "pauli.x.involution");
-        assert_eq!(result.applied_rewrites[0].source_operation_indices, vec![0, 1]);
-        assert_eq!(result.operation_provenance.len(), result.circuit.operations.len());
-        assert_eq!(result.operation_provenance[0].source_operation_indices, vec![0, 1]);
-        assert_eq!(result.operation_provenance[0].rule_id.as_deref(), Some("pauli.x.involution"));
+        assert_eq!(
+            result.applied_rewrites[0].source_operation_indices,
+            vec![0, 1]
+        );
+        assert_eq!(
+            result.operation_provenance.len(),
+            result.circuit.operations.len()
+        );
+        assert_eq!(
+            result.operation_provenance[0].source_operation_indices,
+            vec![0, 1]
+        );
+        assert_eq!(
+            result.operation_provenance[0].rule_id.as_deref(),
+            Some("pauli.x.involution")
+        );
         assert_eq!(
             result.saturation.stop_reason,
             SaturationStopReason::Saturated
