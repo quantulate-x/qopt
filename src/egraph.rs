@@ -43,6 +43,7 @@ struct EClass {
 pub enum EGraphError {
     InvalidId(Id),
     TooManyClasses,
+    ResourceLimit,
 }
 
 impl std::fmt::Display for EGraphError {
@@ -50,6 +51,7 @@ impl std::fmt::Display for EGraphError {
         match self {
             Self::InvalidId(id) => write!(f, "invalid e-class id {}", id.0),
             Self::TooManyClasses => write!(f, "e-graph exceeded the supported class ID range"),
+            Self::ResourceLimit => write!(f, "e-graph resource budget exhausted"),
         }
     }
 }
@@ -62,11 +64,38 @@ pub struct EGraph {
     classes: Vec<EClass>,
     memo: HashMap<ENode, Id>,
     e_node_count: usize,
+    limits: Option<(usize, usize)>,
 }
 
 impl EGraph {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Creates a graph whose allocated e-node/e-class slots are bounded from
+    /// the first insertion. The slot bound is intentionally conservative:
+    /// union-find keeps class IDs allocated after classes are merged.
+    pub fn with_limits(limits: SaturationLimits) -> Self {
+        Self {
+            limits: Some((limits.e_nodes, limits.e_classes)),
+            ..Self::default()
+        }
+    }
+
+    fn set_limits(&mut self, limits: SaturationLimits) {
+        self.limits = Some((limits.e_nodes, limits.e_classes));
+    }
+
+    fn allocated_limit_reached(&self) -> Option<SaturationStopReason> {
+        let (max_nodes, max_classes) = self.limits?;
+        let allocated = self.classes.len();
+        if allocated >= max_nodes {
+            Some(SaturationStopReason::ENodeLimit)
+        } else if allocated >= max_classes {
+            Some(SaturationStopReason::EClassLimit)
+        } else {
+            None
+        }
     }
 
     pub fn class_count(&self) -> usize {
@@ -91,6 +120,9 @@ impl EGraph {
         }
         if let Some(id) = self.memo.get(&node).copied() {
             return self.find(id);
+        }
+        if self.allocated_limit_reached().is_some() {
+            return Err(EGraphError::ResourceLimit);
         }
         let raw = u32::try_from(self.classes.len()).map_err(|_| EGraphError::TooManyClasses)?;
         let id = Id(raw);
@@ -246,6 +278,7 @@ pub fn saturate<F>(
 where
     F: FnMut(&mut EGraph) -> bool,
 {
+    graph.set_limits(limits);
     for iteration in 0..=limits.iterations {
         graph.rebuild()?;
         let classes = graph.class_count();
@@ -274,7 +307,16 @@ where
                 e_classes: classes,
             });
         }
-        if !apply_rewrites(graph) {
+        let changed = apply_rewrites(graph);
+        if let Some(stop_reason) = graph.allocated_limit_reached() {
+            return Ok(SaturationReport {
+                iterations: iteration + 1,
+                stop_reason,
+                e_nodes: graph.e_node_count(),
+                e_classes: graph.class_count(),
+            });
+        }
+        if !changed {
             graph.rebuild()?;
             return Ok(SaturationReport {
                 iterations: iteration + 1,
