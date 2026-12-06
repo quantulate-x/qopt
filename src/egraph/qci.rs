@@ -728,10 +728,7 @@ mod tests {
             qubit: 2,
             value: false,
         });
-        circuit.operations = vec![
-            Operation::Gate(swap.clone()),
-            Operation::Gate(swap),
-        ];
+        circuit.operations = vec![Operation::Gate(swap.clone()), Operation::Gate(swap)];
         let result = optimize_qci_circuit(
             &circuit,
             SaturationLimits::default(),
