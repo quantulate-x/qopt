@@ -16,7 +16,7 @@ The controlled single-qubit, T/Tdg, and controlled-SWAP integration and equality
 
 - QCI 1.0 validation before scanning.
 - Pauli involutions, S/Sdg inverse in both orders, T/Tdg inverse in both orders, S²=Z, and H²=I.
-- Controlled-SWAP cancellation for adjacent operations with identical ordered targets and identical positive/negative controls. The whole circuit must consist solely of parameter-free SWAP operations for the current sequence-context proof; mixed-gate contexts remain unavailable.
+- Controlled-SWAP cancellation for adjacent operations with identical ordered targets and identical positive/negative controls. The circuit context may contain any valid QCI gate operations; measurement, reset, barriers, classical bits, and feature-declared circuits remain outside the unitary state-vector context contract.
 - Strict adjacency and parameter-free gates; single-qubit pairs share one target, while controlled-SWAP pairs share the same ordered two-target list and control predicates.
 - Shared QProof catalog supplies stable IDs, ordered patterns, replacements, and local/uncontrolled/controlled theorem references, including the separate `controlled-swap.involution` descriptor.
 - Deterministic SHA-256 candidate fingerprints over the full ordered QCI circuit and catalog/rule/theorem identity (format v3 for single-qubit rules; v4 for controlled-SWAP cancellation).
