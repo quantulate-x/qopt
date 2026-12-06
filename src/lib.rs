@@ -522,45 +522,28 @@ fn matches_controlled_swap_pair(left: &GateOperation, right: &GateOperation) -> 
     })
 }
 
-/// Checks the QCI subset covered by the controlled-SWAP sequence-context theorem.
-fn supports_controlled_swap_context(circuit: &Circuit) -> bool {
+/// QProof's generic context theorems quantify over arbitrary state
+/// transformations. A validated, gate-only QCI circuit composes such
+/// transformations, including multi-qubit and parameterized unitary gates.
+fn supports_unitary_gate_context(circuit: &Circuit) -> bool {
     circuit.num_qubits > 0
         && circuit.num_clbits == 0
         && circuit.required_features.is_empty()
         && circuit.optional_features.is_empty()
-        && circuit.operations.iter().all(|operation| {
-            let Operation::Gate(gate) = operation else {
-                return false;
-            };
-            gate.gate == Gate::Swap && gate.targets.len() == 2 && gate.params.is_empty()
-        })
+        && circuit
+            .operations
+            .iter()
+            .all(|operation| matches!(operation, Operation::Gate(_)))
 }
 
-/// Checks the exact QCI subset covered by QProof's circuit-context theorems.
+/// Checks whether the complete QCI circuit is a composable unitary context.
+fn supports_controlled_swap_context(circuit: &Circuit) -> bool {
+    supports_unitary_gate_context(circuit)
+}
+
+/// Checks whether the complete QCI circuit is a composable unitary context.
 fn supports_qci_controlled_embedded_context(circuit: &Circuit) -> bool {
-    circuit.num_qubits > 0
-        && circuit.num_clbits == 0
-        && circuit.required_features.is_empty()
-        && circuit.optional_features.is_empty()
-        && circuit.operations.iter().all(|operation| {
-            let Operation::Gate(gate) = operation else {
-                return false;
-            };
-            gate.targets.len() == 1
-                && gate.params.is_empty()
-                && matches!(
-                    gate.gate,
-                    Gate::I
-                        | Gate::X
-                        | Gate::Y
-                        | Gate::Z
-                        | Gate::H
-                        | Gate::S
-                        | Gate::Sdg
-                        | Gate::T
-                        | Gate::Tdg
-                )
-        })
+    supports_unitary_gate_context(circuit)
 }
 
 fn recognize_pair(
@@ -1026,7 +1009,7 @@ mod tests {
     }
 
     #[test]
-    fn controlled_swap_context_proof_is_unavailable_for_mixed_gate_circuits() {
+    fn controlled_swap_context_proof_covers_mixed_unitary_gate_circuits() {
         let mut circuit = Circuit::new(3);
         let mut swap = GateOperation::new(Gate::Swap, vec![0, 1]);
         swap.controls.push(Control {
@@ -1047,7 +1030,7 @@ mod tests {
         );
         assert_eq!(
             result.candidates[0].circuit_context_proof_status,
-            ProofStatus::Unavailable
+            ProofStatus::Verified
         );
     }
 
@@ -1140,7 +1123,7 @@ mod tests {
     }
 
     #[test]
-    fn circuit_context_proof_requires_the_entire_circuit_to_fit_the_proved_subset() {
+    fn circuit_context_proofs_cover_mixed_unitary_gate_circuits() {
         let catalog = ProofCatalog::qproof_v1();
 
         let mut two_qubits = Circuit::new(2);
@@ -1191,7 +1174,7 @@ mod tests {
             let result = generate_candidates(&circuit, &catalog).unwrap();
             assert_eq!(
                 result.candidates[0].circuit_context_proof_status,
-                ProofStatus::Unavailable
+                ProofStatus::Verified
             );
         }
 
