@@ -4,8 +4,7 @@ use std::collections::HashSet;
 
 use quosep_qci::{Circuit, Control, Gate, GateOperation, Operation, ParameterType};
 use quosep_qproof_catalog::{
-    match_pattern, ControlledRuleDescriptor, GateSymbol,
-    CONTROLLED_SWAP_RULE_V1, RULES_V1,
+    match_pattern, ControlledRuleDescriptor, GateSymbol, CONTROLLED_SWAP_RULE_V1, RULES_V1,
 };
 pub use quosep_qproof_catalog::{EquivalenceKind, RuleDescriptor, RuleId};
 use sha2::{Digest, Sha256};
