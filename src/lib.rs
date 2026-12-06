@@ -903,6 +903,159 @@ mod tests {
     }
 
     #[test]
+    fn generates_controlled_swap_cancellation_only_with_matching_targets_and_controls() {
+        let mut circuit = Circuit::new(4);
+        let mut before = GateOperation::new(Gate::Swap, vec![0, 1]);
+        before.controls = vec![Control {
+            qubit: 3,
+            value: true,
+        }];
+        let mut left = GateOperation::new(Gate::Swap, vec![1, 2]);
+        left.controls = vec![Control {
+            qubit: 0,
+            value: false,
+        }];
+        let right = left.clone();
+        let mut after = GateOperation::new(Gate::Swap, vec![2, 3]);
+        after.controls = vec![Control {
+            qubit: 1,
+            value: true,
+        }];
+        circuit.operations = vec![
+            Operation::Gate(before),
+            Operation::Gate(left.clone()),
+            Operation::Gate(right),
+            Operation::Gate(after),
+        ];
+
+        let result = generate_candidates(&circuit, &ProofCatalog::qproof_v1()).unwrap();
+        assert_eq!(result.candidates.len(), 1);
+        let candidate = &result.candidates[0];
+        assert_eq!(candidate.rule_id, RuleId::ControlledSwapInvolution);
+        assert_eq!(candidate.source_indices, [1, 2]);
+        assert!(candidate.replacement.is_empty());
+        assert_eq!(candidate.fingerprint_version, 4);
+        assert_eq!(
+            candidate.local_proof_status,
+            ProofStatus::Verified
+        );
+        assert_eq!(
+            candidate.circuit_context_proof_status,
+            ProofStatus::Verified
+        );
+        assert_eq!(
+            candidate.circuit_context_theorem_ref,
+            Some("Quosep.QProof.controlledSwapInvolutionRule_qci_context")
+        );
+        assert_eq!(candidate.structural_delta.operations_before, 2);
+        assert_eq!(candidate.structural_delta.operations_after, 0);
+        assert_eq!(candidate.structural_delta.operations_removed, 2);
+
+        let mut changed_controls = left.clone();
+        changed_controls.controls[0].value = true;
+        circuit.operations[2] = Operation::Gate(changed_controls);
+        assert!(generate_candidates(&circuit, &ProofCatalog::qproof_v1())
+            .unwrap()
+            .candidates
+            .is_empty());
+
+        let mut reversed_targets = left.clone();
+        reversed_targets.targets = vec![2, 1];
+        circuit.operations = vec![
+            Operation::Gate(left),
+            Operation::Gate(reversed_targets),
+        ];
+        assert!(generate_candidates(&circuit, &ProofCatalog::qproof_v1())
+            .unwrap()
+            .candidates
+            .is_empty());
+    }
+
+    #[test]
+    fn controlled_swap_context_proof_is_unavailable_for_mixed_gate_circuits() {
+        let mut circuit = Circuit::new(3);
+        let mut swap = GateOperation::new(Gate::Swap, vec![0, 1]);
+        swap.controls.push(Control {
+            qubit: 2,
+            value: false,
+        });
+        circuit.operations = vec![
+            Operation::Gate(swap.clone()),
+            Operation::Gate(swap),
+            Operation::Gate(GateOperation::new(Gate::X, vec![0])),
+        ];
+
+        let result = generate_candidates(&circuit, &ProofCatalog::qproof_v1()).unwrap();
+        assert_eq!(result.candidates.len(), 1);
+        assert_eq!(
+            result.candidates[0].local_proof_status,
+            ProofStatus::Verified
+        );
+        assert_eq!(
+            result.candidates[0].circuit_context_proof_status,
+            ProofStatus::Unavailable
+        );
+    }
+
+    #[test]
+    fn controlled_swap_candidate_application_removes_exactly_the_selected_pair() {
+        let mut circuit = Circuit::new(3);
+        let mut swap = GateOperation::new(Gate::Swap, vec![0, 1]);
+        swap.controls.push(Control {
+            qubit: 2,
+            value: true,
+        });
+        circuit.operations = vec![
+            Operation::Gate(swap.clone()),
+            Operation::Gate(swap),
+        ];
+
+        let proposals = generate_candidates(&circuit, &ProofCatalog::qproof_v1()).unwrap();
+        assert_eq!(proposals.candidates.len(), 1);
+        let selected =
+            apply_selected_candidates(&circuit, &[proposals.candidates[0].fingerprint]).unwrap();
+        assert!(selected.circuit.operations.is_empty());
+        assert_eq!(selected.applied_rewrites.len(), 1);
+        assert_eq!(
+            selected.applied_rewrites[0].rule_id,
+            "controlled-swap.involution"
+        );
+        assert_eq!(
+            selected.applied_rewrites[0].replacement_operation_count,
+            0
+        );
+        assert!(selected.operation_provenance.is_empty());
+    }
+
+    #[test]
+    fn controlled_swap_candidates_from_untrusted_catalogs_are_not_verified() {
+        let mut circuit = Circuit::new(3);
+        let mut swap = GateOperation::new(Gate::Swap, vec![0, 1]);
+        swap.controls.push(Control {
+            qubit: 2,
+            value: true,
+        });
+        circuit.operations = vec![
+            Operation::Gate(swap.clone()),
+            Operation::Gate(swap),
+        ];
+        let catalog = ProofCatalog::from_untrusted(
+            "copied-controlled-swap-catalog",
+            ProofCatalog::qproof_v1().rules,
+        );
+        let result = generate_candidates(&circuit, &catalog).unwrap();
+        assert_eq!(result.candidates.len(), 1);
+        assert_eq!(
+            result.candidates[0].local_proof_status,
+            ProofStatus::Unverified
+        );
+        assert_eq!(
+            result.candidates[0].circuit_context_proof_status,
+            ProofStatus::Unverified
+        );
+    }
+
+    #[test]
     fn circuit_context_proof_requires_the_entire_circuit_to_fit_the_proved_subset() {
         let catalog = ProofCatalog::qproof_v1();
 
