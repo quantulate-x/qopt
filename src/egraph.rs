@@ -288,6 +288,14 @@ where
     graph.set_limits(limits);
     for iteration in 0..=limits.iterations {
         graph.rebuild()?;
+        if let Some(stop_reason) = graph.allocated_limit_reached() {
+            return Ok(SaturationReport {
+                iterations: iteration,
+                stop_reason,
+                e_nodes: graph.e_node_count(),
+                e_classes: graph.class_count(),
+            });
+        }
         let classes = graph.class_count();
         let nodes = graph.e_node_count();
         if nodes >= limits.e_nodes {
