@@ -1,3 +1,5 @@
+pub mod egraph;
+
 use quosep_qci::{Circuit, Control, Gate, GateOperation, Operation, ParameterType};
 use quosep_qproof_catalog::{match_pattern, GateSymbol, RULES_V1};
 pub use quosep_qproof_catalog::{EquivalenceKind, RuleDescriptor, RuleId};
