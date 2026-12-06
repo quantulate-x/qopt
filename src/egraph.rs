@@ -356,7 +356,7 @@ where
                     return Err(ExtractError::InvalidCost);
                 }
                 let total = own_cost;
-                let improve = best.get(class_id).map_or(true, |(old, _)| total < *old);
+                let improve = best.get(class_id).is_none_or(|(old, _)| total < *old);
                 if improve {
                     best.insert(*class_id, (total, node));
                     changed = true;
