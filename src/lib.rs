@@ -235,7 +235,9 @@ pub fn apply_selected_candidates(
             index += 2;
         } else {
             let output_index = circuit_out.operations.len();
-            circuit_out.operations.push(circuit.operations[index].clone());
+            circuit_out
+                .operations
+                .push(circuit.operations[index].clone());
             operation_provenance.push(SelectedOperationProvenance {
                 output_index,
                 source_operation_indices: vec![index],
@@ -257,7 +259,10 @@ pub fn apply_selected_candidates(
 }
 
 fn encode_fingerprint(fingerprint: &[u8; 32]) -> String {
-    fingerprint.iter().map(|byte| format!("{byte:02x}")).collect()
+    fingerprint
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
 }
 
 /// Scans adjacent QCI operations and returns proof-gated rewrite proposals.
@@ -1054,14 +1059,14 @@ mod tests {
         let proposals = generate_candidates(&circuit, &ProofCatalog::qproof_v1()).unwrap();
         assert_eq!(proposals.candidates.len(), 2);
 
-        let selected = apply_selected_candidates(
-            &circuit,
-            &[proposals.candidates[1].fingerprint],
-        )
-        .unwrap();
+        let selected =
+            apply_selected_candidates(&circuit, &[proposals.candidates[1].fingerprint]).unwrap();
         assert_eq!(circuit, original);
         assert_eq!(selected.applied_rewrites.len(), 1);
-        assert_eq!(selected.applied_rewrites[0].source_operation_indices, [2, 3]);
+        assert_eq!(
+            selected.applied_rewrites[0].source_operation_indices,
+            [2, 3]
+        );
         assert_eq!(selected.circuit.operations[0], original.operations[0]);
         assert_eq!(selected.circuit.operations[1], original.operations[1]);
         assert_eq!(
@@ -1086,7 +1091,10 @@ mod tests {
         assert!(matches!(
             apply_selected_candidates(
                 &circuit,
-                &[proposals.candidates[0].fingerprint, proposals.candidates[0].fingerprint]
+                &[
+                    proposals.candidates[0].fingerprint,
+                    proposals.candidates[0].fingerprint
+                ]
             ),
             Err(ApplyCandidatesError::DuplicateFingerprint(_))
         ));
