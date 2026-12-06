@@ -329,6 +329,14 @@ pub fn generate_candidates(
                     });
                     continue;
                 }
+                if descriptor.equivalence != EquivalenceKind::ExactOperator {
+                    result.rejected.push(RejectedCandidate {
+                        source_indices: [index, index + 1],
+                        rule_id,
+                        reason: RejectionReason::NonExactEquivalence,
+                    });
+                    continue;
+                }
                 if descriptor.theorem_ref.is_empty()
                     || descriptor.circuit_context_theorem_ref.is_empty()
                 {
@@ -635,6 +643,10 @@ fn controlled_swap_candidate_fingerprint(
     hash_string(&mut hash, descriptor.theorem_ref);
     hash_string(&mut hash, descriptor.circuit_context_theorem_ref);
     hash_string(&mut hash, descriptor.precondition);
+    hash.update([match descriptor.equivalence {
+        EquivalenceKind::ExactOperator => 0,
+        EquivalenceKind::UpToGlobalPhase => 1,
+    }]);
     hash.update((source_indices[0] as u64).to_le_bytes());
     hash.update((source_indices[1] as u64).to_le_bytes());
     hash.finalize().into()
