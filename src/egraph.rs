@@ -515,6 +515,60 @@ mod tests {
     }
 
     #[test]
+    fn rewrite_pass_cannot_allocate_past_e_node_budget() {
+        let mut graph = EGraph::new();
+        graph.add(ENode::leaf("seed")).unwrap();
+        let report = saturate(
+            &mut graph,
+            SaturationLimits {
+                iterations: 10,
+                e_nodes: 4,
+                e_classes: 20,
+            },
+            |graph| {
+                for index in 0..100 {
+                    if graph.add(ENode::leaf(format!("candidate-{index}"))).is_err() {
+                        break;
+                    }
+                }
+                true
+            },
+        )
+        .unwrap();
+
+        assert_eq!(report.stop_reason, SaturationStopReason::ENodeLimit);
+        assert_eq!(graph.classes.len(), 4);
+        assert_eq!(graph.e_node_count(), 4);
+    }
+
+    #[test]
+    fn rewrite_pass_cannot_allocate_past_e_class_budget() {
+        let mut graph = EGraph::new();
+        graph.add(ENode::leaf("seed")).unwrap();
+        let report = saturate(
+            &mut graph,
+            SaturationLimits {
+                iterations: 10,
+                e_nodes: 20,
+                e_classes: 3,
+            },
+            |graph| {
+                for index in 0..100 {
+                    if graph.add(ENode::leaf(format!("candidate-{index}"))).is_err() {
+                        break;
+                    }
+                }
+                true
+            },
+        )
+        .unwrap();
+
+        assert_eq!(report.stop_reason, SaturationStopReason::EClassLimit);
+        assert_eq!(graph.classes.len(), 3);
+        assert_eq!(graph.e_node_count(), 3);
+    }
+
+    #[test]
     fn rejects_invalid_ids() {
         let mut graph = EGraph::new();
         assert_eq!(graph.find(Id(99)), Err(EGraphError::InvalidId(Id(99))));
