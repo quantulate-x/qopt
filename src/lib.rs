@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use quosep_qci::{Circuit, Control, Gate, GateOperation, Operation, ParameterType};
 use quosep_qproof_catalog::{
-    match_pattern, matches_controlled_swap_pair, ControlledRuleDescriptor, GateSymbol,
+    match_pattern, ControlledRuleDescriptor, GateSymbol,
     CONTROLLED_SWAP_RULE_V1, RULES_V1,
 };
 pub use quosep_qproof_catalog::{EquivalenceKind, RuleDescriptor, RuleId};
@@ -474,6 +474,35 @@ pub fn generate_candidates(
     }
 
     Ok(result)
+}
+
+/// Checks whether two QCI gate operations satisfy the controlled-SWAP
+/// cancellation pattern. The enclosing circuit is validated separately.
+fn matches_controlled_swap_pair(left: &GateOperation, right: &GateOperation) -> bool {
+    if left.gate != Gate::Swap
+        || right.gate != Gate::Swap
+        || !left.params.is_empty()
+        || !right.params.is_empty()
+        || left.targets.len() != 2
+        || right.targets.len() != 2
+        || left.targets != right.targets
+        || left.controls != right.controls
+    {
+        return false;
+    }
+
+    let target_left = left.targets[0];
+    let target_right = left.targets[1];
+    if target_left == target_right {
+        return false;
+    }
+
+    let mut seen_controls = HashSet::new();
+    left.controls.iter().all(|control| {
+        control.qubit != target_left
+            && control.qubit != target_right
+            && seen_controls.insert(control.qubit)
+    })
 }
 
 /// Checks the QCI subset covered by the controlled-SWAP sequence-context theorem.
