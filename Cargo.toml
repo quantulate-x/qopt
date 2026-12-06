@@ -7,6 +7,6 @@ license = "Apache-2.0"
 
 [dependencies]
 quosep-qci = { git = "https://github.com/quosep/qci", rev = "58230c4e90c189a62f125ded9116c4f4eea54140" }
-quosep-qproof-catalog = { git = "https://github.com/quosep/qproof", rev = "3f89e0eeb43fd1ce98b93305e0e0330ac159bb62" }
+quosep-qproof-catalog = { git = "https://github.com/quosep/qproof", rev = "a7656d07cf1f05499c39bb400fc33d009da49eaf" }
 sha2 = "0.10"
 thiserror = "2"
