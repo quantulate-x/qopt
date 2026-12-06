@@ -118,30 +118,21 @@ pub fn optimize_qci_circuit(
     let catalog = ProofCatalog::qproof_v1();
     let mut graph = EGraph::with_limits(limits);
     let root = add_circuit(&mut graph, circuit)?;
+    let initial_origins = (0..circuit.operations.len())
+        .map(|index| OperationOrigin {
+            source_operation_indices: vec![index],
+            rule_id: None,
+            candidate_fingerprint: None,
+        })
+        .collect::<Vec<_>>();
     let initial_state = RewriteState {
         circuit: circuit.clone(),
-        operation_origins: (0..circuit.operations.len())
-            .map(|index| OperationOrigin {
-                source_operation_indices: vec![index],
-                rule_id: None,
-                candidate_fingerprint: None,
-            })
-            .collect(),
+        operation_origins: initial_origins.clone(),
     };
     let initial_key = encode_circuit(circuit);
     let mut queue = VecDeque::from([initial_state]);
     let mut seen = HashSet::from([initial_key.clone()]);
-    let mut provenance_by_circuit = HashMap::from([(initial_key, Vec::<OperationOrigin>::new())]);
-    provenance_by_circuit.insert(
-        encode_circuit(circuit),
-        (0..circuit.operations.len())
-            .map(|index| OperationOrigin {
-                source_operation_indices: vec![index],
-                rule_id: None,
-                candidate_fingerprint: None,
-            })
-            .collect(),
-    );
+    let mut provenance_by_circuit = HashMap::from([(initial_key, initial_origins)]);
     let mut accepted_rewrites = 0usize;
     let mut applied_rewrites = Vec::new();
 
