@@ -39,10 +39,20 @@ impl ProofCatalog {
     /// establish that a catalog was kernel-checked. Only the built-in pinned
     /// QProof catalog is marked trusted by this crate.
     pub fn from_untrusted(revision: &'static str, rules: Vec<RuleDescriptor>) -> Self {
+        Self::from_untrusted_with_controlled_swap_rule(revision, rules, None)
+    }
+
+    /// Creates an untrusted catalog with an optional controlled-SWAP descriptor.
+    /// Even a descriptor copied from the built-in catalog remains unverified.
+    pub fn from_untrusted_with_controlled_swap_rule(
+        revision: &'static str,
+        rules: Vec<RuleDescriptor>,
+        controlled_swap_rule: Option<ControlledRuleDescriptor>,
+    ) -> Self {
         Self {
             revision,
             rules,
-            controlled_swap_rule: Some(CONTROLLED_SWAP_RULE_V1),
+            controlled_swap_rule,
             trusted: false,
         }
     }
@@ -1062,9 +1072,10 @@ mod tests {
             value: true,
         });
         circuit.operations = vec![Operation::Gate(swap.clone()), Operation::Gate(swap)];
-        let catalog = ProofCatalog::from_untrusted(
+        let catalog = ProofCatalog::from_untrusted_with_controlled_swap_rule(
             "copied-controlled-swap-catalog",
             ProofCatalog::qproof_v1().rules,
+            Some(CONTROLLED_SWAP_RULE_V1),
         );
         let result = generate_candidates(&circuit, &catalog).unwrap();
         assert_eq!(result.candidates.len(), 1);
