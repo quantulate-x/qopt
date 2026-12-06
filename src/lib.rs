@@ -1189,7 +1189,7 @@ mod tests {
         let result = generate_candidates(&parameterized, &catalog).unwrap();
         assert_eq!(
             result.candidates[0].circuit_context_proof_status,
-            ProofStatus::Unavailable
+            ProofStatus::Verified
         );
 
         let mut t_gate = Circuit::new(1);
