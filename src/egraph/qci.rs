@@ -185,11 +185,15 @@ fn encode_circuit_header(circuit: &Circuit) -> String {
 }
 
 fn encode_strings(values: &[String]) -> String {
-    values
-        .iter()
-        .map(|value| hex(value.as_bytes()))
-        .collect::<Vec<_>>()
-        .join(",")
+    format!(
+        "{};{}",
+        values.len(),
+        values
+            .iter()
+            .map(|value| hex(value.as_bytes()))
+            .collect::<Vec<_>>()
+            .join(",")
+    )
 }
 
 fn encode_operation(operation: &Operation) -> String {
@@ -275,16 +279,31 @@ fn unhex(value: &str) -> Result<Vec<u8>, QciEGraphError> {
 }
 
 fn decode_strings(value: &str) -> Result<Vec<String>, QciEGraphError> {
-    if value.is_empty() {
+    let (count, encoded) = value
+        .split_once(';')
+        .ok_or_else(|| QciEGraphError::InvalidEncoding("missing string-list count".into()))?;
+    let count = parse_u32(count)? as usize;
+    if count == 0 {
+        if !encoded.is_empty() {
+            return Err(QciEGraphError::InvalidEncoding(
+                "non-empty payload for empty string list".into(),
+            ));
+        }
         return Ok(Vec::new());
     }
-    value
+    let values = encoded
         .split(',')
         .map(|part| {
             String::from_utf8(unhex(part)?)
                 .map_err(|error| QciEGraphError::InvalidEncoding(error.to_string()))
         })
-        .collect()
+        .collect::<Result<Vec<_>, _>>()?;
+    if values.len() != count {
+        return Err(QciEGraphError::InvalidEncoding(
+            "string-list count does not match payload".into(),
+        ));
+    }
+    Ok(values)
 }
 
 fn decode_optional_string(value: &str) -> Result<Option<String>, QciEGraphError> {
@@ -508,7 +527,9 @@ mod tests {
         let mut circuit = Circuit::new(3);
         circuit.num_clbits = 2;
         circuit.required_features.push("feature|required".into());
+        circuit.required_features.push(String::new());
         circuit.optional_features.push("optional;feature".into());
+        circuit.optional_features.push(String::new());
         let mut rotation = GateOperation::new(Gate::Rz, vec![2]);
         rotation
             .params
