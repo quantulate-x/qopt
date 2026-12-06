@@ -2,9 +2,7 @@
 
 use std::collections::{HashSet, VecDeque};
 
-use quosep_qci::{
-    Circuit, Control, Gate, GateOperation, Operation, Parameter, ParameterType,
-};
+use quosep_qci::{Circuit, Control, Gate, GateOperation, Operation, Parameter, ParameterType};
 
 use super::{
     extract, saturate, EGraph, EGraphError, ENode, ExtractError, ExtractedExpr, Extraction,
@@ -54,11 +52,15 @@ impl std::fmt::Display for QciEGraphError {
 impl std::error::Error for QciEGraphError {}
 
 impl From<EGraphError> for QciEGraphError {
-    fn from(value: EGraphError) -> Self { Self::Graph(value) }
+    fn from(value: EGraphError) -> Self {
+        Self::Graph(value)
+    }
 }
 
 impl From<ExtractError> for QciEGraphError {
-    fn from(value: ExtractError) -> Self { Self::Extraction(value) }
+    fn from(value: ExtractError) -> Self {
+        Self::Extraction(value)
+    }
 }
 
 /// Encodes a QCI circuit, explores only rewrites whose local and whole-circuit
@@ -109,7 +111,9 @@ pub fn optimize_qci_circuit(
             let mut rewritten = current.clone();
             let start = proposal.source_indices[0];
             let end = proposal.source_indices[1] + 1;
-            rewritten.operations.splice(start..end, proposal.replacement);
+            rewritten
+                .operations
+                .splice(start..end, proposal.replacement);
             if rewritten.validate().is_err() {
                 continue;
             }
@@ -171,7 +175,11 @@ fn encode_circuit_header(circuit: &Circuit) -> String {
 }
 
 fn encode_strings(values: &[String]) -> String {
-    values.iter().map(|value| hex(value.as_bytes())).collect::<Vec<_>>().join(",")
+    values
+        .iter()
+        .map(|value| hex(value.as_bytes()))
+        .collect::<Vec<_>>()
+        .join(",")
 }
 
 fn encode_operation(operation: &Operation) -> String {
@@ -180,18 +188,29 @@ fn encode_operation(operation: &Operation) -> String {
             "gate|{}|{}|{}|{}|{}",
             gate_tag(gate.gate),
             encode_u32s(&gate.targets),
-            gate.params.iter().map(|parameter| format!("{:016x}", parameter.value.to_bits())).collect::<Vec<_>>().join(","),
-            gate.controls.iter().map(|control| format!("{}={}", control.qubit, u8::from(control.value))).collect::<Vec<_>>().join(","),
+            gate.params
+                .iter()
+                .map(|parameter| format!("{:016x}", parameter.value.to_bits()))
+                .collect::<Vec<_>>()
+                .join(","),
+            gate.controls
+                .iter()
+                .map(|control| format!("{}={}", control.qubit, u8::from(control.value)))
+                .collect::<Vec<_>>()
+                .join(","),
             encode_optional_string(gate.op_id.as_deref()),
         ),
-        Operation::Measure { qubit, target, op_id } => format!(
+        Operation::Measure {
+            qubit,
+            target,
+            op_id,
+        } => format!(
             "measure|{qubit}|{target}|{}",
             encode_optional_string(op_id.as_deref()),
         ),
-        Operation::Reset { qubit, op_id } => format!(
-            "reset|{qubit}|{}",
-            encode_optional_string(op_id.as_deref()),
-        ),
+        Operation::Reset { qubit, op_id } => {
+            format!("reset|{qubit}|{}", encode_optional_string(op_id.as_deref()),)
+        }
         Operation::Barrier { qubits, op_id } => format!(
             "barrier|{}|{}",
             encode_u32s(qubits),
@@ -201,11 +220,18 @@ fn encode_operation(operation: &Operation) -> String {
 }
 
 fn encode_u32s(values: &[u32]) -> String {
-    values.iter().map(u32::to_string).collect::<Vec<_>>().join(",")
+    values
+        .iter()
+        .map(u32::to_string)
+        .collect::<Vec<_>>()
+        .join(",")
 }
 
 fn encode_optional_string(value: Option<&str>) -> String {
-    value.map_or_else(|| "-".to_owned(), |value| format!("+{}", hex(value.as_bytes())))
+    value.map_or_else(
+        || "-".to_owned(),
+        |value| format!("+{}", hex(value.as_bytes())),
+    )
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -220,33 +246,43 @@ fn hex(bytes: &[u8]) -> String {
 
 fn unhex(value: &str) -> Result<Vec<u8>, QciEGraphError> {
     if value.len() % 2 != 0 {
-        return Err(QciEGraphError::InvalidEncoding("odd-length hex field".into()));
+        return Err(QciEGraphError::InvalidEncoding(
+            "odd-length hex field".into(),
+        ));
     }
-    value.as_bytes().chunks_exact(2).map(|pair| {
-        let digit = |byte: u8| match byte {
-            b'0'..=b'9' => Ok(byte - b'0'),
-            b'a'..=b'f' => Ok(byte - b'a' + 10),
-            _ => Err(QciEGraphError::InvalidEncoding("invalid hex digit".into())),
-        };
-        Ok((digit(pair[0])? << 4) | digit(pair[1])?)
-    }).collect()
+    value
+        .as_bytes()
+        .chunks_exact(2)
+        .map(|pair| {
+            let digit = |byte: u8| match byte {
+                b'0'..=b'9' => Ok(byte - b'0'),
+                b'a'..=b'f' => Ok(byte - b'a' + 10),
+                _ => Err(QciEGraphError::InvalidEncoding("invalid hex digit".into())),
+            };
+            Ok((digit(pair[0])? << 4) | digit(pair[1])?)
+        })
+        .collect()
 }
 
 fn decode_strings(value: &str) -> Result<Vec<String>, QciEGraphError> {
     if value.is_empty() {
         return Ok(Vec::new());
     }
-    value.split(',').map(|part| {
-        String::from_utf8(unhex(part)?)
-            .map_err(|error| QciEGraphError::InvalidEncoding(error.to_string()))
-    }).collect()
+    value
+        .split(',')
+        .map(|part| {
+            String::from_utf8(unhex(part)?)
+                .map_err(|error| QciEGraphError::InvalidEncoding(error.to_string()))
+        })
+        .collect()
 }
 
 fn decode_optional_string(value: &str) -> Result<Option<String>, QciEGraphError> {
     if value == "-" {
         return Ok(None);
     }
-    let encoded = value.strip_prefix('+')
+    let encoded = value
+        .strip_prefix('+')
         .ok_or_else(|| QciEGraphError::InvalidEncoding("invalid optional string".into()))?;
     String::from_utf8(unhex(encoded)?)
         .map(Some)
@@ -260,26 +296,55 @@ fn parse_u32(value: &str) -> Result<u32, QciEGraphError> {
 }
 
 fn parse_u32s(value: &str) -> Result<Vec<u32>, QciEGraphError> {
-    if value.is_empty() { return Ok(Vec::new()); }
+    if value.is_empty() {
+        return Ok(Vec::new());
+    }
     value.split(',').map(parse_u32).collect()
 }
 
 fn decode_circuit_expr(expression: &ExtractedExpr) -> Result<Circuit, QciEGraphError> {
     let mut fields = expression.op.split('|');
     if fields.next() != Some("circuit") {
-        return Err(QciEGraphError::InvalidEncoding("root is not a circuit".into()));
+        return Err(QciEGraphError::InvalidEncoding(
+            "root is not a circuit".into(),
+        ));
     }
-    let ir_version = String::from_utf8(unhex(fields.next().ok_or_else(|| QciEGraphError::InvalidEncoding("missing IR version".into()))?)?)
+    let ir_version =
+        String::from_utf8(unhex(fields.next().ok_or_else(|| {
+            QciEGraphError::InvalidEncoding("missing IR version".into())
+        })?)?)
         .map_err(|error| QciEGraphError::InvalidEncoding(error.to_string()))?;
-    let num_qubits = parse_u32(fields.next().ok_or_else(|| QciEGraphError::InvalidEncoding("missing qubit count".into()))?)?;
-    let num_clbits = parse_u32(fields.next().ok_or_else(|| QciEGraphError::InvalidEncoding("missing clbit count".into()))?)?;
-    let required_features = decode_strings(fields.next().ok_or_else(|| QciEGraphError::InvalidEncoding("missing required features".into()))?)?;
-    let optional_features = decode_strings(fields.next().ok_or_else(|| QciEGraphError::InvalidEncoding("missing optional features".into()))?)?;
+    let num_qubits = parse_u32(
+        fields
+            .next()
+            .ok_or_else(|| QciEGraphError::InvalidEncoding("missing qubit count".into()))?,
+    )?;
+    let num_clbits = parse_u32(
+        fields
+            .next()
+            .ok_or_else(|| QciEGraphError::InvalidEncoding("missing clbit count".into()))?,
+    )?;
+    let required_features = decode_strings(
+        fields
+            .next()
+            .ok_or_else(|| QciEGraphError::InvalidEncoding("missing required features".into()))?,
+    )?;
+    let optional_features = decode_strings(
+        fields
+            .next()
+            .ok_or_else(|| QciEGraphError::InvalidEncoding("missing optional features".into()))?,
+    )?;
     if fields.next().is_some() {
-        return Err(QciEGraphError::InvalidEncoding("unexpected circuit header field".into()));
+        return Err(QciEGraphError::InvalidEncoding(
+            "unexpected circuit header field".into(),
+        ));
     }
 
-    let operations = expression.children.iter().map(decode_operation).collect::<Result<_, _>>()?;
+    let operations = expression
+        .children
+        .iter()
+        .map(decode_operation)
+        .collect::<Result<_, _>>()?;
     Ok(Circuit {
         ir_version,
         num_qubits,
@@ -292,7 +357,9 @@ fn decode_circuit_expr(expression: &ExtractedExpr) -> Result<Circuit, QciEGraphE
 
 fn decode_operation(expression: &ExtractedExpr) -> Result<Operation, QciEGraphError> {
     if !expression.children.is_empty() {
-        return Err(QciEGraphError::InvalidEncoding("operation node must be a leaf".into()));
+        return Err(QciEGraphError::InvalidEncoding(
+            "operation node must be a leaf".into(),
+        ));
     }
     let fields: Vec<_> = expression.op.split('|').collect();
     match fields.as_slice() {
@@ -302,23 +369,42 @@ fn decode_operation(expression: &ExtractedExpr) -> Result<Operation, QciEGraphEr
             let params = if params.is_empty() {
                 Vec::new()
             } else {
-                params.split(',').map(|value| {
-                    let bits = u64::from_str_radix(value, 16).map_err(|error| QciEGraphError::InvalidEncoding(error.to_string()))?;
-                    Ok(Parameter { parameter_type: ParameterType::AngleF64Rad, value: f64::from_bits(bits) })
-                }).collect::<Result<Vec<_>, QciEGraphError>>()?
+                params
+                    .split(',')
+                    .map(|value| {
+                        let bits = u64::from_str_radix(value, 16)
+                            .map_err(|error| QciEGraphError::InvalidEncoding(error.to_string()))?;
+                        Ok(Parameter {
+                            parameter_type: ParameterType::AngleF64Rad,
+                            value: f64::from_bits(bits),
+                        })
+                    })
+                    .collect::<Result<Vec<_>, QciEGraphError>>()?
             };
             let controls = if controls.is_empty() {
                 Vec::new()
             } else {
-                controls.split(',').map(|value| {
-                    let (qubit, polarity) = value.split_once('=').ok_or_else(|| QciEGraphError::InvalidEncoding("invalid control".into()))?;
-                    let value = match polarity {
-                        "0" => false,
-                        "1" => true,
-                        _ => return Err(QciEGraphError::InvalidEncoding("invalid control polarity".into())),
-                    };
-                    Ok(Control { qubit: parse_u32(qubit)?, value })
-                }).collect::<Result<Vec<_>, QciEGraphError>>()?
+                controls
+                    .split(',')
+                    .map(|value| {
+                        let (qubit, polarity) = value.split_once('=').ok_or_else(|| {
+                            QciEGraphError::InvalidEncoding("invalid control".into())
+                        })?;
+                        let value = match polarity {
+                            "0" => false,
+                            "1" => true,
+                            _ => {
+                                return Err(QciEGraphError::InvalidEncoding(
+                                    "invalid control polarity".into(),
+                                ))
+                            }
+                        };
+                        Ok(Control {
+                            qubit: parse_u32(qubit)?,
+                            value,
+                        })
+                    })
+                    .collect::<Result<Vec<_>, QciEGraphError>>()?
             };
             let mut operation = GateOperation::new(gate, targets);
             operation.params = params;
@@ -339,23 +425,47 @@ fn decode_operation(expression: &ExtractedExpr) -> Result<Operation, QciEGraphEr
             qubits: parse_u32s(qubits)?,
             op_id: decode_optional_string(op_id)?,
         }),
-        _ => Err(QciEGraphError::InvalidEncoding("unknown operation node".into())),
+        _ => Err(QciEGraphError::InvalidEncoding(
+            "unknown operation node".into(),
+        )),
     }
 }
 
 fn gate_tag(gate: Gate) -> u32 {
     match gate {
-        Gate::I => 0, Gate::X => 1, Gate::Y => 2, Gate::Z => 3, Gate::H => 4,
-        Gate::S => 5, Gate::Sdg => 6, Gate::T => 7, Gate::Tdg => 8,
-        Gate::Rx => 9, Gate::Ry => 10, Gate::Rz => 11, Gate::Cz => 12, Gate::Swap => 13,
+        Gate::I => 0,
+        Gate::X => 1,
+        Gate::Y => 2,
+        Gate::Z => 3,
+        Gate::H => 4,
+        Gate::S => 5,
+        Gate::Sdg => 6,
+        Gate::T => 7,
+        Gate::Tdg => 8,
+        Gate::Rx => 9,
+        Gate::Ry => 10,
+        Gate::Rz => 11,
+        Gate::Cz => 12,
+        Gate::Swap => 13,
     }
 }
 
 fn decode_gate(tag: u32) -> Result<Gate, QciEGraphError> {
     Ok(match tag {
-        0 => Gate::I, 1 => Gate::X, 2 => Gate::Y, 3 => Gate::Z, 4 => Gate::H,
-        5 => Gate::S, 6 => Gate::Sdg, 7 => Gate::T, 8 => Gate::Tdg,
-        9 => Gate::Rx, 10 => Gate::Ry, 11 => Gate::Rz, 12 => Gate::Cz, 13 => Gate::Swap,
+        0 => Gate::I,
+        1 => Gate::X,
+        2 => Gate::Y,
+        3 => Gate::Z,
+        4 => Gate::H,
+        5 => Gate::S,
+        6 => Gate::Sdg,
+        7 => Gate::T,
+        8 => Gate::Tdg,
+        9 => Gate::Rx,
+        10 => Gate::Ry,
+        11 => Gate::Rz,
+        12 => Gate::Cz,
+        13 => Gate::Swap,
         _ => return Err(QciEGraphError::InvalidEncoding("unknown gate tag".into())),
     })
 }
@@ -390,21 +500,40 @@ mod tests {
         circuit.required_features.push("feature|required".into());
         circuit.optional_features.push("optional;feature".into());
         let mut rotation = GateOperation::new(Gate::Rz, vec![2]);
-        rotation.params.push(Parameter::angle_radians(-0.7312345678901234));
-        rotation.controls.push(Control { qubit: 0, value: false });
+        rotation
+            .params
+            .push(Parameter::angle_radians(-0.7312345678901234));
+        rotation.controls.push(Control {
+            qubit: 0,
+            value: false,
+        });
         rotation.op_id = Some("rotation|one".into());
         circuit.operations = vec![
             Operation::Gate(rotation),
-            Operation::Barrier { qubits: vec![2, 0], op_id: Some("barrier".into()) },
-            Operation::Measure { qubit: 2, target: 1, op_id: None },
-            Operation::Reset { qubit: 1, op_id: Some("reset".into()) },
+            Operation::Barrier {
+                qubits: vec![2, 0],
+                op_id: Some("barrier".into()),
+            },
+            Operation::Measure {
+                qubit: 2,
+                target: 1,
+                op_id: None,
+            },
+            Operation::Reset {
+                qubit: 1,
+                op_id: Some("reset".into()),
+            },
         ];
         let expression = ExtractedExpr {
             op: encode_circuit_header(&circuit),
-            children: circuit.operations.iter().map(|operation| ExtractedExpr {
-                op: encode_operation(operation),
-                children: Vec::new(),
-            }).collect(),
+            children: circuit
+                .operations
+                .iter()
+                .map(|operation| ExtractedExpr {
+                    op: encode_operation(operation),
+                    children: Vec::new(),
+                })
+                .collect(),
         };
         assert_eq!(decode_circuit_expr(&expression).unwrap(), circuit);
         assert!(expression.op.starts_with("circuit|"));
@@ -417,14 +546,25 @@ mod tests {
         let original = circuit.clone();
         let result = optimize_qci_circuit(
             &circuit,
-            SaturationLimits { iterations: 32, e_nodes: 100, e_classes: 100 },
+            SaturationLimits {
+                iterations: 32,
+                e_nodes: 100,
+                e_classes: 100,
+            },
             CircuitCostModel::GateCount,
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(circuit, original);
-        assert_eq!(result.circuit.operations, vec![gate(Gate::I, 0), gate(Gate::H, 0)]);
+        assert_eq!(
+            result.circuit.operations,
+            vec![gate(Gate::I, 0), gate(Gate::H, 0)]
+        );
         assert_eq!(result.cost, 2.0);
         assert!(result.accepted_rewrites >= 1);
-        assert_eq!(result.saturation.stop_reason, SaturationStopReason::Saturated);
+        assert_eq!(
+            result.saturation.stop_reason,
+            SaturationStopReason::Saturated
+        );
     }
 
     #[test]
@@ -439,7 +579,8 @@ mod tests {
             &circuit,
             SaturationLimits::default(),
             CircuitCostModel::GateCount,
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(result.circuit, circuit);
         assert_eq!(result.accepted_rewrites, 0);
     }
@@ -451,13 +592,18 @@ mod tests {
         circuit.operations = vec![
             gate(Gate::X, 0),
             gate(Gate::X, 0),
-            Operation::Measure { qubit: 0, target: 0, op_id: None },
+            Operation::Measure {
+                qubit: 0,
+                target: 0,
+                op_id: None,
+            },
         ];
         let result = optimize_qci_circuit(
             &circuit,
             SaturationLimits::default(),
             CircuitCostModel::GateCount,
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(result.circuit, circuit);
         assert_eq!(result.accepted_rewrites, 0);
     }
@@ -470,7 +616,8 @@ mod tests {
             &circuit,
             SaturationLimits::default(),
             CircuitCostModel::TwoQubitGateCount,
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(result.cost, 1.0);
         assert_eq!(result.circuit.operations, circuit.operations);
     }
