@@ -30,7 +30,8 @@ QOpt now includes an independent, generic e-graph core in `quosep_qopt::egraph`:
 
 - Hash-consed e-nodes and union-find e-classes.
 - Congruence restoration through `EGraph::rebuild`.
-- Iterative saturation with iteration, e-node, and e-class budgets.
+- Iterative saturation with hard allocation ceilings for e-node/e-class slots, enforced on every insertion (including initial QCI graph construction), plus an iteration budget.
+- `EGraph::with_limits` applies storage ceilings before the initial graph is built; `saturate` preserves those ceilings during rewrite passes. A rejected insertion stops further candidate expansion and is reported as the corresponding budget stop reason.
 - Minimum-cost acyclic extraction through a caller-supplied cost function.
 - Explicit stop reasons; exhausting a budget is not reported as saturation.
 
