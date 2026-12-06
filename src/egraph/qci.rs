@@ -113,7 +113,7 @@ pub fn optimize_qci_circuit(
             let end = proposal.source_indices[1] + 1;
             rewritten
                 .operations
-                .splice(start..end, proposal.replacement);
+                .splice(start..end, proposal.replacement.into_iter().map(Operation::Gate));
             if rewritten.validate().is_err() {
                 continue;
             }
@@ -161,6 +161,15 @@ fn add_circuit(graph: &mut EGraph, circuit: &Circuit) -> Result<super::Id, EGrap
         .map(|operation| graph.add(ENode::leaf(encode_operation(operation))))
         .collect::<Result<Vec<_>, _>>()?;
     graph.add_expr(encode_circuit_header(circuit), &operations)
+}
+
+fn encode_circuit(circuit: &Circuit) -> String {
+    let mut encoded = encode_circuit_header(circuit);
+    for operation in &circuit.operations {
+        encoded.push('|');
+        encoded.push_str(&encode_operation(operation));
+    }
+    encoded
 }
 
 fn encode_circuit_header(circuit: &Circuit) -> String {
