@@ -24,7 +24,19 @@ The controlled integration passes formatting, Clippy with warnings denied, and a
 - Structured rejections for missing/stale/incompatible proof metadata.
 - Only the built-in pinned QProof catalog is trusted; caller-supplied catalogs remain Unverified even when their names and theorem-reference strings match.
 
-No commutation, gate reordering, barriers/measurement/reset crossing, global-phase rewrite, e-graph, runtime prediction, or circuit mutation.
+## Equality-saturation foundation
+
+QOpt now includes an independent, generic e-graph core in `quosep_qopt::egraph`:
+
+- Hash-consed e-nodes and union-find e-classes.
+- Congruence restoration through `EGraph::rebuild`.
+- Iterative saturation with iteration, e-node, and e-class budgets.
+- Minimum-cost acyclic extraction through a caller-supplied cost function.
+- Explicit stop reasons; exhausting a budget is not reported as saturation.
+
+This is an infrastructure layer, not yet a quantum rewrite engine. It intentionally defines no quantum rewrite rules and does not change the existing proof-gated candidate generator. Callers must only add equalities justified by QProof; the graph itself is not a proof checker. The next integration step is a QProof-backed rule adapter and a QCI circuit encoding, followed by circuit-aware cost models and benchmarks.
+
+The existing adjacent-pair generator remains unchanged. No commutation, gate reordering, barriers/measurement/reset crossing, global-phase rewrite, runtime prediction, or circuit mutation is introduced by this foundation.
 
 See the platform specification:
 https://github.com/quosep/docs/blob/main/specifications/qopt.md
