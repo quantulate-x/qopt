@@ -571,7 +571,7 @@ fn controlled_swap_candidate_fingerprint(
     source_indices: [usize; 2],
 ) -> [u8; 32] {
     let mut hash = Sha256::new();
-    hash.update(b"QUOSEP-QOPT-CANDIDATE-V4-CONTROLLED-SWAP\\0");
+    hash.update(b"QUOSEP-QOPT-CANDIDATE-V4-CONTROLLED-SWAP\0");
     hash_string(&mut hash, &circuit.ir_version);
     hash.update(circuit.num_qubits.to_le_bytes());
     hash.update(circuit.num_clbits.to_le_bytes());
