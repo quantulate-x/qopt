@@ -19,7 +19,10 @@ pub struct ENode {
 
 impl ENode {
     pub fn new(op: impl Into<String>, children: Vec<Id>) -> Self {
-        Self { op: op.into(), children }
+        Self {
+            op: op.into(),
+            children,
+        }
     }
 
     pub fn leaf(op: impl Into<String>) -> Self {
@@ -60,26 +63,40 @@ pub struct EGraph {
 }
 
 impl EGraph {
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
 
     pub fn class_count(&self) -> usize {
-        self.classes.iter().enumerate()
+        self.classes
+            .iter()
+            .enumerate()
             .filter(|(i, class)| class.parent.0 as usize == *i)
             .count()
     }
 
-    pub fn e_node_count(&self) -> usize { self.e_node_count }
+    pub fn e_node_count(&self) -> usize {
+        self.e_node_count
+    }
 
-    pub fn is_empty(&self) -> bool { self.classes.is_empty() }
+    pub fn is_empty(&self) -> bool {
+        self.classes.is_empty()
+    }
 
     pub fn add(&mut self, mut node: ENode) -> Result<Id, EGraphError> {
-        for child in &mut node.children { *child = self.find(*child)?; }
+        for child in &mut node.children {
+            *child = self.find(*child)?;
+        }
         if let Some(id) = self.memo.get(&node).copied() {
             return self.find(id);
         }
         let raw = u32::try_from(self.classes.len()).map_err(|_| EGraphError::TooManyClasses)?;
         let id = Id(raw);
-        self.classes.push(EClass { parent: id, rank: 0, nodes: vec![node.clone()] });
+        self.classes.push(EClass {
+            parent: id,
+            rank: 0,
+            nodes: vec![node.clone()],
+        });
         self.memo.insert(node, id);
         self.e_node_count += 1;
         Ok(id)
@@ -91,7 +108,9 @@ impl EGraph {
 
     pub fn find(&mut self, id: Id) -> Result<Id, EGraphError> {
         let index = id.0 as usize;
-        if index >= self.classes.len() { return Err(EGraphError::InvalidId(id)); }
+        if index >= self.classes.len() {
+            return Err(EGraphError::InvalidId(id));
+        }
         let parent = self.classes[index].parent;
         if parent != id {
             let root = self.find(parent)?;
@@ -105,7 +124,9 @@ impl EGraph {
     pub fn union(&mut self, left: Id, right: Id) -> Result<Id, EGraphError> {
         let mut left = self.find(left)?;
         let mut right = self.find(right)?;
-        if left == right { return Ok(left); }
+        if left == right {
+            return Ok(left);
+        }
         let li = left.0 as usize;
         let ri = right.0 as usize;
         if self.classes[li].rank < self.classes[ri].rank {
@@ -127,7 +148,10 @@ impl EGraph {
         loop {
             let mut memo = HashMap::<ENode, Id>::new();
             let mut collisions = Vec::new();
-            let roots: Vec<Id> = self.classes.iter().enumerate()
+            let roots: Vec<Id> = self
+                .classes
+                .iter()
+                .enumerate()
                 .filter_map(|(i, class)| (class.parent.0 as usize == i).then_some(Id(i as u32)))
                 .collect();
 
@@ -136,7 +160,9 @@ impl EGraph {
                 let nodes = std::mem::take(&mut self.classes[index].nodes);
                 let mut unique = Vec::with_capacity(nodes.len());
                 for mut node in nodes {
-                    for child in &mut node.children { *child = self.find(*child)?; }
+                    for child in &mut node.children {
+                        *child = self.find(*child)?;
+                    }
                     if let Some(existing) = memo.get(&node).copied() {
                         collisions.push((*root, existing));
                     } else {
@@ -156,7 +182,10 @@ impl EGraph {
             }
             if !merged {
                 self.memo = memo;
-                self.e_node_count = self.classes.iter().enumerate()
+                self.e_node_count = self
+                    .classes
+                    .iter()
+                    .enumerate()
                     .filter(|(i, class)| class.parent.0 as usize == *i)
                     .map(|(_, class)| class.nodes.len())
                     .sum();
@@ -180,7 +209,11 @@ pub struct SaturationLimits {
 
 impl Default for SaturationLimits {
     fn default() -> Self {
-        Self { iterations: 30, e_nodes: 100_000, e_classes: 50_000 }
+        Self {
+            iterations: 30,
+            e_nodes: 100_000,
+            e_classes: 50_000,
+        }
     }
 }
 
@@ -216,17 +249,37 @@ where
         let classes = graph.class_count();
         let nodes = graph.e_node_count();
         if nodes >= limits.e_nodes {
-            return Ok(SaturationReport { iterations: iteration, stop_reason: SaturationStopReason::ENodeLimit, e_nodes: nodes, e_classes: classes });
+            return Ok(SaturationReport {
+                iterations: iteration,
+                stop_reason: SaturationStopReason::ENodeLimit,
+                e_nodes: nodes,
+                e_classes: classes,
+            });
         }
         if classes >= limits.e_classes {
-            return Ok(SaturationReport { iterations: iteration, stop_reason: SaturationStopReason::EClassLimit, e_nodes: nodes, e_classes: classes });
+            return Ok(SaturationReport {
+                iterations: iteration,
+                stop_reason: SaturationStopReason::EClassLimit,
+                e_nodes: nodes,
+                e_classes: classes,
+            });
         }
         if iteration == limits.iterations {
-            return Ok(SaturationReport { iterations: iteration, stop_reason: SaturationStopReason::IterationLimit, e_nodes: nodes, e_classes: classes });
+            return Ok(SaturationReport {
+                iterations: iteration,
+                stop_reason: SaturationStopReason::IterationLimit,
+                e_nodes: nodes,
+                e_classes: classes,
+            });
         }
         if !apply_rewrites(graph) {
             graph.rebuild()?;
-            return Ok(SaturationReport { iterations: iteration + 1, stop_reason: SaturationStopReason::Saturated, e_nodes: graph.e_node_count(), e_classes: graph.class_count() });
+            return Ok(SaturationReport {
+                iterations: iteration + 1,
+                stop_reason: SaturationStopReason::Saturated,
+                e_nodes: graph.e_node_count(),
+                e_classes: graph.class_count(),
+            });
         }
     }
     unreachable!("the iteration loop always returns")
@@ -255,18 +308,27 @@ pub enum ExtractError {
 }
 
 impl From<EGraphError> for ExtractError {
-    fn from(value: EGraphError) -> Self { Self::Graph(value) }
+    fn from(value: EGraphError) -> Self {
+        Self::Graph(value)
+    }
 }
 
 /// Finds a minimum-cost acyclic representative by iterative relaxation.
 /// Costs must be finite and non-negative; cyclic-only classes are not extractable.
-pub fn extract<F>(graph: &mut EGraph, root: Id, mut node_cost: F) -> Result<Extraction, ExtractError>
+pub fn extract<F>(
+    graph: &mut EGraph,
+    root: Id,
+    mut node_cost: F,
+) -> Result<Extraction, ExtractError>
 where
     F: FnMut(&str, &[f64]) -> f64,
 {
     graph.rebuild()?;
     let root = graph.find(root)?;
-    let roots: Vec<Id> = graph.classes.iter().enumerate()
+    let roots: Vec<Id> = graph
+        .classes
+        .iter()
+        .enumerate()
         .filter_map(|(i, class)| (class.parent.0 as usize == i).then_some(Id(i as u32)))
         .collect();
     let mut best: HashMap<Id, (f64, ENode)> = HashMap::new();
@@ -279,12 +341,20 @@ where
                 let mut ready = true;
                 for child in &node.children {
                     let child = graph.find(*child)?;
-                    if let Some((cost, _)) = best.get(&child) { child_costs.push(*cost); }
-                    else { ready = false; break; }
+                    if let Some((cost, _)) = best.get(&child) {
+                        child_costs.push(*cost);
+                    } else {
+                        ready = false;
+                        break;
+                    }
                 }
-                if !ready { continue; }
+                if !ready {
+                    continue;
+                }
                 let own_cost = node_cost(&node.op, &child_costs);
-                if !own_cost.is_finite() || own_cost < 0.0 { return Err(ExtractError::InvalidCost); }
+                if !own_cost.is_finite() || own_cost < 0.0 {
+                    return Err(ExtractError::InvalidCost);
+                }
                 let total = own_cost;
                 let improve = best.get(class_id).map_or(true, |(old, _)| total < *old);
                 if improve {
@@ -293,18 +363,36 @@ where
                 }
             }
         }
-        if !changed { break; }
+        if !changed {
+            break;
+        }
     }
 
-    fn build(graph: &mut EGraph, id: Id, best: &HashMap<Id, (f64, ENode)>) -> Result<ExtractedExpr, ExtractError> {
+    fn build(
+        graph: &mut EGraph,
+        id: Id,
+        best: &HashMap<Id, (f64, ENode)>,
+    ) -> Result<ExtractedExpr, ExtractError> {
         let id = graph.find(id)?;
         let (_, node) = best.get(&id).ok_or(ExtractError::NoFiniteRepresentative)?;
-        let children = node.children.iter().map(|child| build(graph, *child, best)).collect::<Result<_, _>>()?;
-        Ok(ExtractedExpr { op: node.op.clone(), children })
+        let children = node
+            .children
+            .iter()
+            .map(|child| build(graph, *child, best))
+            .collect::<Result<_, _>>()?;
+        Ok(ExtractedExpr {
+            op: node.op.clone(),
+            children,
+        })
     }
 
-    let (cost, _) = best.get(&root).ok_or(ExtractError::NoFiniteRepresentative)?;
-    Ok(Extraction { expression: build(graph, root, &best)?, cost: *cost })
+    let (cost, _) = best
+        .get(&root)
+        .ok_or(ExtractError::NoFiniteRepresentative)?;
+    Ok(Extraction {
+        expression: build(graph, root, &best)?,
+        cost: *cost,
+    })
 }
 
 #[cfg(test)]
@@ -337,7 +425,8 @@ mod tests {
             "x" => 1.0,
             "expensive" => children[0] + 10.0,
             _ => 100.0,
-        }).unwrap();
+        })
+        .unwrap();
         assert_eq!(result.expression.op, "cheap");
         assert_eq!(result.cost, 1.0);
     }
@@ -351,7 +440,8 @@ mod tests {
             "leaf" => 2.0,
             "parent" => children[0] + 3.0,
             _ => 100.0,
-        }).unwrap();
+        })
+        .unwrap();
         assert_eq!(result.cost, 5.0);
     }
 
@@ -367,7 +457,16 @@ mod tests {
     fn saturation_reports_budget_exhaustion_without_claiming_optimality() {
         let mut graph = EGraph::new();
         graph.add(ENode::leaf("x")).unwrap();
-        let report = saturate(&mut graph, SaturationLimits { iterations: 1, e_nodes: 10, e_classes: 10 }, |_| true).unwrap();
+        let report = saturate(
+            &mut graph,
+            SaturationLimits {
+                iterations: 1,
+                e_nodes: 10,
+                e_classes: 10,
+            },
+            |_| true,
+        )
+        .unwrap();
         assert_eq!(report.stop_reason, SaturationStopReason::IterationLimit);
     }
 
