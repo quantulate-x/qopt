@@ -1366,7 +1366,7 @@ mod tests {
             .is_empty());
 
         let mut rotation = GateOperation::new(Gate::Rx, vec![0]);
-        rotation.params.push(Parameter::angle_radians(0.0));
+        rotation.params.push(Parameter::angle_radians(0.25));
         circuit.operations = vec![Operation::Gate(rotation.clone()), Operation::Gate(rotation)];
         assert!(generate_candidates(&circuit, &ProofCatalog::qproof_v1())
             .unwrap()
