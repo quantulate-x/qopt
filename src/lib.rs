@@ -1021,10 +1021,7 @@ mod tests {
             qubit: 2,
             value: true,
         });
-        circuit.operations = vec![
-            Operation::Gate(swap.clone()),
-            Operation::Gate(swap),
-        ];
+        circuit.operations = vec![Operation::Gate(swap.clone()), Operation::Gate(swap)];
         let catalog = ProofCatalog::from_untrusted(
             "copied-controlled-swap-catalog",
             ProofCatalog::qproof_v1().rules,
