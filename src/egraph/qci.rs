@@ -111,9 +111,10 @@ pub fn optimize_qci_circuit(
             let mut rewritten = current.clone();
             let start = proposal.source_indices[0];
             let end = proposal.source_indices[1] + 1;
-            rewritten
-                .operations
-                .splice(start..end, proposal.replacement.into_iter().map(Operation::Gate));
+            rewritten.operations.splice(
+                start..end,
+                proposal.replacement.into_iter().map(Operation::Gate),
+            );
             if rewritten.validate().is_err() {
                 continue;
             }
