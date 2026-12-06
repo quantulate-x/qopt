@@ -3,19 +3,23 @@ pub mod egraph;
 use std::collections::HashSet;
 
 use quosep_qci::{Circuit, Control, Gate, GateOperation, Operation, ParameterType};
-use quosep_qproof_catalog::{match_pattern, GateSymbol, RULES_V1};
+use quosep_qproof_catalog::{
+    match_pattern, matches_controlled_swap_pair, ControlledRuleDescriptor, GateSymbol, RULES_V1,
+    CONTROLLED_SWAP_RULE_V1,
+};
 pub use quosep_qproof_catalog::{EquivalenceKind, RuleDescriptor, RuleId};
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 
 /// The immutable QProof revision whose catalog is embedded by this QOpt build.
-pub const QPROOF_CATALOG_REVISION: &str = "7b513c301898746619b79efb2e2cab9d83ce680c";
+pub const QPROOF_CATALOG_REVISION: &str = "3f89e0eeb43fd1ce98b93305e0e0330ac159bb62";
 
 /// An immutable snapshot of the proof catalog used for candidate generation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProofCatalog {
     revision: &'static str,
     rules: Vec<RuleDescriptor>,
+    controlled_swap_rule: Option<ControlledRuleDescriptor>,
     trusted: bool,
 }
 
@@ -25,6 +29,7 @@ impl ProofCatalog {
         Self {
             revision: QPROOF_CATALOG_REVISION,
             rules: RULES_V1.to_vec(),
+            controlled_swap_rule: Some(CONTROLLED_SWAP_RULE_V1),
             trusted: true,
         }
     }
@@ -38,6 +43,7 @@ impl ProofCatalog {
         Self {
             revision,
             rules,
+            controlled_swap_rule: Some(CONTROLLED_SWAP_RULE_V1),
             trusted: false,
         }
     }
@@ -52,6 +58,10 @@ impl ProofCatalog {
 
     fn find(&self, id: RuleId) -> Option<&RuleDescriptor> {
         self.rules.iter().find(|rule| rule.id == id)
+    }
+
+    fn controlled_swap_rule(&self) -> Option<&ControlledRuleDescriptor> {
+        self.controlled_swap_rule.as_ref()
     }
 }
 
@@ -286,6 +296,85 @@ pub fn generate_candidates(
     };
 
     for index in 0..circuit.operations.len().saturating_sub(1) {
+        if let (Operation::Gate(left), Operation::Gate(right)) =
+            (&circuit.operations[index], &circuit.operations[index + 1])
+        {
+            if matches_controlled_swap_pair(left, right) {
+                let rule_id = RuleId::ControlledSwapInvolution;
+                let Some(descriptor) = catalog.controlled_swap_rule() else {
+                    result.rejected.push(RejectedCandidate {
+                        source_indices: [index, index + 1],
+                        rule_id,
+                        reason: RejectionReason::MissingRule,
+                    });
+                    continue;
+                };
+                if descriptor.version != 1 {
+                    result.rejected.push(RejectedCandidate {
+                        source_indices: [index, index + 1],
+                        rule_id,
+                        reason: RejectionReason::RuleVersionMismatch {
+                            expected: 1,
+                            actual: descriptor.version,
+                        },
+                    });
+                    continue;
+                }
+                if descriptor.theorem_ref.is_empty()
+                    || descriptor.circuit_context_theorem_ref.is_empty()
+                {
+                    result.rejected.push(RejectedCandidate {
+                        source_indices: [index, index + 1],
+                        rule_id,
+                        reason: RejectionReason::MissingTheoremReference,
+                    });
+                    continue;
+                }
+
+                let source_operation_ids = [
+                    circuit.operations[index].op_id().map(str::to_owned),
+                    circuit.operations[index + 1].op_id().map(str::to_owned),
+                ];
+                let fingerprint = controlled_swap_candidate_fingerprint(
+                    circuit,
+                    catalog.revision,
+                    descriptor,
+                    [index, index + 1],
+                );
+                let context_available = supports_controlled_swap_context(circuit);
+                result.candidates.push(RewriteCandidate {
+                    fingerprint_version: 4,
+                    fingerprint,
+                    rule_id,
+                    rule_version: descriptor.version,
+                    theorem_ref: descriptor.theorem_ref,
+                    circuit_context_theorem_ref: Some(descriptor.circuit_context_theorem_ref),
+                    proof_catalog_revision: catalog.revision,
+                    source_indices: [index, index + 1],
+                    source_operation_ids,
+                    replacement: Vec::new(),
+                    local_proof_status: if catalog.trusted {
+                        ProofStatus::Verified
+                    } else {
+                        ProofStatus::Unverified
+                    },
+                    circuit_context_proof_status: if !context_available {
+                        ProofStatus::Unavailable
+                    } else if catalog.trusted {
+                        ProofStatus::Verified
+                    } else {
+                        ProofStatus::Unverified
+                    },
+                    structural_delta: StructuralDelta {
+                        operations_before: 2,
+                        operations_after: 0,
+                        operations_removed: 2,
+                    },
+                });
+                continue;
+            }
+        }
+
         let Some((rule_id, target, replacement_gate, controls)) =
             recognize_pair(&circuit.operations[index], &circuit.operations[index + 1])
         else {
@@ -387,6 +476,22 @@ pub fn generate_candidates(
     Ok(result)
 }
 
+/// Checks the QCI subset covered by the controlled-SWAP sequence-context theorem.
+fn supports_controlled_swap_context(circuit: &Circuit) -> bool {
+    circuit.num_qubits > 0
+        && circuit.num_clbits == 0
+        && circuit.required_features.is_empty()
+        && circuit.optional_features.is_empty()
+        && circuit.operations.iter().all(|operation| {
+            let Operation::Gate(gate) = operation else {
+                return false;
+            };
+            gate.gate == Gate::Swap
+                && gate.targets.len() == 2
+                && gate.params.is_empty()
+        })
+}
+
 /// Checks the exact QCI subset covered by QProof's circuit-context theorems.
 fn supports_qci_controlled_embedded_context(circuit: &Circuit) -> bool {
     circuit.num_qubits > 0
@@ -457,6 +562,34 @@ fn qci_gate(gate: GateSymbol) -> Option<Gate> {
         GateSymbol::S => Gate::S,
         GateSymbol::Sdg => Gate::Sdg,
     })
+}
+
+fn controlled_swap_candidate_fingerprint(
+    circuit: &Circuit,
+    catalog_revision: &str,
+    descriptor: &ControlledRuleDescriptor,
+    source_indices: [usize; 2],
+) -> [u8; 32] {
+    let mut hash = Sha256::new();
+    hash.update(b"QUOSEP-QOPT-CANDIDATE-V4-CONTROLLED-SWAP\\0");
+    hash_string(&mut hash, &circuit.ir_version);
+    hash.update(circuit.num_qubits.to_le_bytes());
+    hash.update(circuit.num_clbits.to_le_bytes());
+    hash_strings(&mut hash, &circuit.required_features);
+    hash_strings(&mut hash, &circuit.optional_features);
+    hash.update((circuit.operations.len() as u64).to_le_bytes());
+    for operation in &circuit.operations {
+        hash_operation(&mut hash, operation);
+    }
+    hash_string(&mut hash, catalog_revision);
+    hash_string(&mut hash, descriptor.id.stable_name());
+    hash.update(descriptor.version.to_le_bytes());
+    hash_string(&mut hash, descriptor.theorem_ref);
+    hash_string(&mut hash, descriptor.circuit_context_theorem_ref);
+    hash_string(&mut hash, descriptor.precondition);
+    hash.update((source_indices[0] as u64).to_le_bytes());
+    hash.update((source_indices[1] as u64).to_le_bytes());
+    hash.finalize().into()
 }
 
 fn candidate_fingerprint(
