@@ -532,7 +532,7 @@ fn supports_qci_controlled_embedded_context(circuit: &Circuit) -> bool {
                 && gate.params.is_empty()
                 && matches!(
                     gate.gate,
-                    Gate::I | Gate::X | Gate::Y | Gate::Z | Gate::H | Gate::S | Gate::Sdg
+                    Gate::I | Gate::X | Gate::Y | Gate::Z | Gate::H | Gate::S | Gate::Sdg | Gate::T | Gate::Tdg
                 )
         })
 }
@@ -574,6 +574,8 @@ fn gate_symbol(gate: Gate) -> Option<GateSymbol> {
         Gate::H => GateSymbol::H,
         Gate::S => GateSymbol::S,
         Gate::Sdg => GateSymbol::Sdg,
+        Gate::T => GateSymbol::T,
+        Gate::Tdg => GateSymbol::Tdg,
         _ => return None,
     })
 }
@@ -587,6 +589,8 @@ fn qci_gate(gate: GateSymbol) -> Option<Gate> {
         GateSymbol::H => Gate::H,
         GateSymbol::S => Gate::S,
         GateSymbol::Sdg => Gate::Sdg,
+        GateSymbol::T => Gate::T,
+        GateSymbol::Tdg => Gate::Tdg,
     })
 }
 
@@ -1145,7 +1149,7 @@ mod tests {
         let result = generate_candidates(&t_gate, &catalog).unwrap();
         assert_eq!(
             result.candidates[0].circuit_context_proof_status,
-            ProofStatus::Unavailable
+            ProofStatus::Verified
         );
 
         let mut classical = Circuit::new(1);
