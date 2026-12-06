@@ -2,7 +2,7 @@
 
 QOpt is the proof-aware circuit optimization component of Quosep.
 
-**Status:** Proposal-only Rust candidate generation with arbitrary-width single-qubit and controlled-single-qubit circuit-context proof integration. QOpt validates QCI input, scans adjacent supported gate pairs on the same target, and emits deterministic candidates from the pinned QProof v1 rule catalog. It never mutates or replaces the input circuit.
+**Status:** Deterministic proof-gated candidate generation, explicit candidate selection/application, and bounded equality saturation are implemented. QOpt validates QCI input, scans adjacent supported gate pairs on the same target, and emits deterministic candidates from the pinned QProof v1 rule catalog. The input circuit is never mutated; application returns a separate circuit.
 
 QOpt consumes the shared `quosep-qproof-catalog` Rust crate from QProof source revision `7b513c301898746619b79efb2e2cab9d83ce680c`. The crate is the canonical source for stable rule IDs, versions, ordered gate patterns, replacements, theorem references, and preconditions; QOpt does not maintain a duplicate rule table. That revision passed a real Lean build of 6,378 Lake jobs and the explicit axiom-audit policy in [QProof CI run 47478814844](https://github.com/quosep/qproof/actions/runs/47478814844). The six controlled-context rule theorems were added to the audit; only `propext`, `Classical.choice`, and `Quot.sound` are allowed.
 
@@ -10,7 +10,7 @@ Candidates report local proof status as `Verified` for the built-in catalog. Cir
 
 For a controlled candidate, the adjacent gates must have the same target and exactly identical ordered control predicates, including positive and negative controls. The replacement preserves that control list. QProof's theorem requires every control to be disjoint from its target; QCI validation checks this structural precondition before QOpt scans the circuit. The proof supports arbitrary supported controlled or uncontrolled operations in the surrounding context. Multi-qubit gates, parameters, measurement, reset, barriers, classical bits, and feature declarations remain outside the verified subset. Unsupported contexts are `Unavailable`; copied theorem strings in caller-supplied catalogs remain `Unverified`.
 
-The controlled integration passes formatting, Clippy with warnings denied, and all 9 tests in [QOpt CI run 47481652854](https://github.com/quosep/qopt/actions/runs/47480470951). QOpt remains proposal-only and does not apply candidates.
+The controlled integration and equality-saturation adapter are covered by QOpt CI. Explicit application is available through `apply_selected_candidates`: callers provide one or more complete 32-byte candidate fingerprints generated for the exact input circuit. The API re-generates the pinned catalog candidates, requires both proof statuses to be Verified, rejects unknown/duplicate/overlapping selections, and refuses to discard source operation IDs. An empty selection returns an unchanged circuit. The result includes applied rewrite records and per-output-operation provenance.
 
 ## Scope
 
@@ -23,6 +23,12 @@ The controlled integration passes formatting, Clippy with warnings denied, and a
 - Separate local proof and circuit-context proof status.
 - Structured rejections for missing/stale/incompatible proof metadata.
 - Only the built-in pinned QProof catalog is trusted; caller-supplied catalogs remain Unverified even when their names and theorem-reference strings match.
+
+## Explicit candidate selection
+
+`apply_selected_candidates(circuit, fingerprints)` applies exactly the requested candidate fingerprints and no others. Fingerprints are resolved against a fresh generation pass for the exact input circuit and the pinned QProof catalog, so a fingerprint from a different circuit/catalog snapshot is rejected. Multiple fingerprints may be supplied in one call.
+
+The API rejects duplicate and unknown fingerprints, candidates without both local and circuit-context `Verified` proof statuses, candidates whose application would discard source operation IDs, and overlapping source ranges. It does not silently choose a subset when selections conflict. An empty fingerprint list returns an unchanged circuit. The returned result contains the new QCI circuit, ordered applied-rewrite records, and per-output-operation source provenance.
 
 ## Equality-saturation foundation
 
