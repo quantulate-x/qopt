@@ -4,6 +4,8 @@
 //! responsible for supplying only equivalences backed by QProof. The e-graph
 //! stores equalities; it does not prove them.
 
+pub mod qci;
+
 use std::collections::HashMap;
 
 /// Stable index of an e-class. IDs may become aliases after union operations.
