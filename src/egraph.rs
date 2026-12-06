@@ -559,7 +559,10 @@ mod tests {
             },
             |graph| {
                 for index in 0..100 {
-                    if graph.add(ENode::leaf(format!("candidate-{index}"))).is_err() {
+                    if graph
+                        .add(ENode::leaf(format!("candidate-{index}")))
+                        .is_err()
+                    {
                         break;
                     }
                 }
@@ -586,7 +589,10 @@ mod tests {
             },
             |graph| {
                 for index in 0..100 {
-                    if graph.add(ENode::leaf(format!("candidate-{index}"))).is_err() {
+                    if graph
+                        .add(ENode::leaf(format!("candidate-{index}")))
+                        .is_err()
+                    {
                         break;
                     }
                 }
